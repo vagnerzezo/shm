@@ -96,6 +96,12 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
   2. **iPhone de verdade:** teclado no chat (cliente e painel), área segura embaixo, folhas de baixo (reserva, "Mais"), interruptores de Marketing/Configurações.
   3. **Reserva de ponta a ponta no branch `dev`** (cliente com e-mail `delivered@resend.dev`): marcar, remarcar, cancelar; conferir agenda, sino e chat do admin.
   4. Pontos menores deixados para depois: os da lista "Pontos menores da revisão" da área do cliente, acima.
+- **Telas que ficaram fora do redesign** (levantamento de 2026-11-27, depois de publicar):
+  - **Página 404** (`app/not-found.tsx`): ainda a antiga (cartão sobre fundo cinza, título sem Barlow). Passar para o visual novo (fundo `#f5f5f4`, título em Barlow, botão como os outros).
+  - **Página de erro** ("Algo deu errado nesta tela", `app/admin/error.tsx` e as outras `error.tsx`): perto do visual novo, mas não revisada.
+  - **Conteúdo das abas Templates, E-mails, Mensagens e Histórico do Marketing:** sem desenho próprio; só ganharam as abas e o título novos e as cores/campos das peças comuns. O layout de dentro é o de antes.
+  - **"Minha agenda" do admin ligado a um profissional** (`/barbeiro`): usa a mesma Agenda, mas não foi conferida (o admin de teste não é ligado a profissional). Conferir marcando "Sou eu" num profissional, no branch `dev`.
+  - Já ajustadas sem desenho próprio (só conferidas e corrigidas o que destoava): ficha do cliente, novo cliente, nova reserva, Meu perfil, Meus dados do barbeiro, Esqueci a senha, Nova senha e Descadastrar.
 
 Em 2026-11-26 o dono pediu para deixar o acesso do Heitor (passo 1) e o domínio (passo 3) por último. O PWA e os avisos no celular (acima) já estão na `main` e no ar; falta instalar num celular de verdade e receber um aviso de verdade para conferir.
 

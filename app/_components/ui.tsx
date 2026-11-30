@@ -17,6 +17,9 @@ export const dangerButton =
   "inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#b91c1c] px-4 text-sm font-semibold text-white transition hover:bg-[#991b1b] disabled:cursor-wait disabled:opacity-70";
 export const linkButton = "text-sm font-semibold text-[#5c5c5a] underline-offset-4 hover:text-[#121212] hover:underline";
 export const dangerLink = "text-sm font-semibold text-[#b91c1c] underline-offset-4 hover:underline";
+/** Celular: ação principal da tela, flutuando acima da tab bar. */
+export const fabClass =
+  "fixed right-4 bottom-[calc(65px+env(safe-area-inset-bottom)+16px)] z-30 flex h-14 items-center gap-2 rounded-[18px] bg-[#121212] pr-[22px] pl-[18px] text-[15px] font-semibold text-white shadow-[0_8px_24px_rgba(0,0,0,0.22)] lg:hidden";
 export const scrollArea = "min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-width:thin]";
 
 export const switchTrack =

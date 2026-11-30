@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PlusIcon } from "@/app/_components/icons";
 import { PanelHeader } from "@/app/_components/panel-header";
-import { PageTitle } from "@/app/_components/ui";
+import { PageTitle, fabClass } from "@/app/_components/ui";
 import { closuresFor } from "@/app/_lib/access";
 import { requireMenu } from "@/app/_lib/auth";
 import { agendaHref, legendOf, parseDate, parseView, rangeOf, scheduleTimes, weekDays } from "@/app/_lib/agenda";
@@ -137,7 +137,7 @@ export default async function AgendaPage(props: PageProps<"/admin/agenda">) {
       {/* Celular: ação principal flutuante acima da tab bar. */}
       <Link
         href={`/admin/agenda/nova?data=${date < now.date ? now.date : date}`}
-        className="fixed right-4 bottom-[calc(65px+env(safe-area-inset-bottom)+16px)] z-30 flex h-14 items-center gap-2 rounded-[18px] bg-[#121212] pr-[22px] pl-[18px] text-[15px] font-semibold text-white shadow-[0_8px_24px_rgba(0,0,0,0.22)] lg:hidden"
+        className={fabClass}
       >
         <PlusIcon className="size-5" />
         Nova reserva

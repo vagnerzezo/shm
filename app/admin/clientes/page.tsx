@@ -4,7 +4,7 @@ import { AutoSubmitSelect } from "@/app/_components/auto-submit-select";
 import { FilterPanel } from "@/app/_components/filter-panel";
 import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, PlusIcon, SearchIcon } from "@/app/_components/icons";
 import { PanelHeader } from "@/app/_components/panel-header";
-import { card, EmptyState, fieldClass, PageTitle, primaryButton, secondaryButton } from "@/app/_components/ui";
+import { card, EmptyState, fieldClass, PageTitle, primaryButton, secondaryButton, fabClass } from "@/app/_components/ui";
 import { requireMenu } from "@/app/_lib/auth";
 import { addDays, nowInStudio } from "@/app/_lib/availability";
 import { initials } from "@/app/_lib/chat-format";
@@ -364,7 +364,7 @@ export default async function ClientesPage(props: PageProps<"/admin/clientes">) 
       {/* Celular: ação principal flutuante acima da tab bar. */}
       <Link
         href="/admin/clientes/novo"
-        className="fixed right-4 bottom-[calc(65px+env(safe-area-inset-bottom)+16px)] z-30 flex h-14 items-center gap-2 rounded-[18px] bg-[#121212] pr-[22px] pl-[18px] text-[15px] font-semibold text-white shadow-[0_8px_24px_rgba(0,0,0,0.22)] lg:hidden"
+        className={fabClass}
       >
         <PlusIcon className="size-5" />
         Novo cliente

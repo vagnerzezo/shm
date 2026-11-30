@@ -10,7 +10,7 @@ import { htmlToText } from "@/app/_lib/email-html";
 import { channelLabel } from "@/app/_lib/marketing-template";
 import { normalize, oneParam } from "@/app/_lib/format";
 import { cn } from "@/lib/utils";
-import { card, dispatchStatuses, fieldClass, labelClass, linkButton, primaryButton, secondaryButton, StatusBadge } from "../ui";
+import { card, dispatchStatuses, EmptyState, fieldClass, labelClass, linkButton, primaryButton, secondaryButton, StatusBadge } from "../ui";
 
 const PAGE_SIZE = 25;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -61,7 +61,7 @@ export default async function MarketingHistoryPage(props: PageProps<"/admin/mark
   return (
     <>
       <FilterPanel activeCount={[canal, status, q, de, ate].filter(Boolean).length}>
-      <form className={cn(card, "grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto] lg:items-end")}>
+      <form className={cn(card, "grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto] lg:items-end lg:rounded-[20px]")}>
         <label className="sm:col-span-2 lg:col-span-1">
           <span className={labelClass}>Cliente</span>
           <input
@@ -113,19 +113,19 @@ export default async function MarketingHistoryPage(props: PageProps<"/admin/mark
       </FilterPanel>
 
       {visible.length === 0 ? (
-        <p className="mt-4 rounded-xl border border-dashed border-black/25 py-14 text-center text-black/70">
-          {filtering ? "Nenhum envio encontrado com esses filtros." : "Nenhum envio registrado ainda."}
-        </p>
+        <div className="mt-4">
+          <EmptyState>{filtering ? "Nenhum envio encontrado com esses filtros." : "Nenhum envio registrado ainda."}</EmptyState>
+        </div>
       ) : (
-        <ul className="mt-4 flex flex-col gap-3">
+        <ul className={cn(card, "mt-4 divide-y divide-[#f0efee] overflow-hidden lg:rounded-[20px]")}>
           {visible.map((d) => {
             const customer = byId.get(d.customerId);
             const when = d.sentAt ?? d.updatedAt;
             return (
-              <li key={d.id} className={cn(card, "p-4")}>
+              <li key={d.id} className="px-4 py-3.5 lg:px-5 lg:py-4">
                 <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-black">
+                    <p className="text-[15px] font-semibold text-[#121212]">
                       {customer ? (
                         <Link
                           href={`/admin/historico?cliente=${customer.id}`}
@@ -136,19 +136,19 @@ export default async function MarketingHistoryPage(props: PageProps<"/admin/mark
                       ) : (
                         "Cliente removido"
                       )}
-                      <span className="font-normal text-black/60"> · {channelLabel[d.channel]}</span>
+                      <span className="font-normal text-[#5c5c5a]"> · {channelLabel[d.channel]}</span>
                     </p>
-                    <p className="text-sm text-black/70">
+                    <p className="text-[13px] text-[#5c5c5a]">
                       Regra “{d.ruleName}”{d.templateName && <> · template “{d.templateName}”</>}
                     </p>
-                    <p className="text-sm text-black/60">
+                    <p className="text-[13px] text-[#6b6b69]">
                       {d.status === "pendente"
                         ? `Vence em ${formatLongDate(d.dueDate)}`
                         : `${formatDay(when)} às ${formatClock(when)}`}{" "}
                       · última visita em {formatLongDate(d.lastVisitDate)}
                     </p>
                     {d.reason && (
-                      <p className={cn("text-sm", d.status === "falha" ? "text-red-700" : "text-black/60")}>
+                      <p className={cn("text-[13px]", d.status === "falha" ? "text-red-700" : "text-[#6b6b69]")}>
                         {d.reason}
                       </p>
                     )}
@@ -165,10 +165,10 @@ export default async function MarketingHistoryPage(props: PageProps<"/admin/mark
                 </div>
                 {d.body && (
                   <details className="mt-2 text-sm">
-                    <summary className="cursor-pointer font-semibold text-black/70 hover:text-black">
+                    <summary className="cursor-pointer font-semibold text-[#5c5c5a] hover:text-[#121212]">
                       Ver conteúdo
                     </summary>
-                    <div className="mt-2 rounded-lg border border-black/10 bg-white p-3 whitespace-pre-wrap text-black">
+                    <div className="mt-2 rounded-xl bg-[#f5f5f4] p-3 whitespace-pre-wrap text-[#121212]">
                       {d.subject && <p className="mb-2 font-semibold">{d.subject}</p>}
                       {htmlToText(d.body)}
                     </div>
@@ -182,7 +182,7 @@ export default async function MarketingHistoryPage(props: PageProps<"/admin/mark
 
       {pages > 1 && (
         <nav aria-label="Páginas" className="mt-4 flex items-center justify-between gap-3 text-sm">
-          <p className="text-black/70">
+          <p className="text-[#5c5c5a]">
             {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, rows.length)} de {rows.length}
           </p>
           <div className="flex gap-2">

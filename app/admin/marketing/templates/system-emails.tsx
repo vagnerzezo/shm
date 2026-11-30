@@ -9,7 +9,7 @@ import { emailTexts } from "@/app/_lib/email-templates/texts";
 import { resetSystemEmailTexts } from "@/app/_lib/settings-actions";
 import { getStudio } from "@/app/_lib/studio";
 import { cn } from "@/lib/utils";
-import { Badge, card, linkButton } from "../ui";
+import { Badge, card, linkButton, pillClass, secondaryButton } from "../ui";
 import { SystemEmailTestForm } from "./system-email-test-form";
 import { SystemEmailTextsForm } from "./system-email-texts-form";
 
@@ -37,30 +37,32 @@ export async function SystemEmailList({ viewer }: { viewer: Customer }) {
   return (
     <section className="mt-8">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-bold text-black">E-mails do sistema</h2>
+        <h2 className="text-lg font-bold text-[#121212]">E-mails do sistema</h2>
         <Badge tone={emailProviderReady() ? "green" : "amber"}>
           {emailProviderReady() ? "Envio pelo Resend ativo" : "Resend não configurado"}
         </Badge>
       </div>
-      <p className="mt-1 text-sm text-black/70">
+      <p className="mt-1 text-sm text-[#5c5c5a]">
         Enviados automaticamente, sem regra de marketing e sem depender da autorização do cliente. Logo, contato e redes
         vêm de Configurações → Dados do estúdio.
       </p>
       <ul className="mt-4 grid gap-4 lg:grid-cols-2">
         {KINDS.map((k, i) => (
-          <li key={k} className={cn(card, "flex flex-col gap-3 p-4")}>
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="mr-auto font-semibold text-black">{EMAIL_KINDS[k]}</h3>
-              {systemEmails?.[k] && <Badge>Personalizado</Badge>}
-              <Badge tone="outline">Automático</Badge>
+          <li key={k} className={cn(card, "flex flex-col")}>
+            <div className="flex-1 px-4 pt-4 pb-4 lg:px-5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="mr-auto text-[15px] font-semibold text-[#121212]">{EMAIL_KINDS[k]}</h3>
+                {systemEmails?.[k] && <Badge>Personalizado</Badge>}
+                <Badge tone="outline">Automático</Badge>
+              </div>
+              <p className="mt-2 text-sm font-semibold text-[#121212]">{samples[i].subject}</p>
+              <p className="mt-0.5 text-sm text-[#5c5c5a]">{WHEN[k]}</p>
             </div>
-            <p className="text-sm font-semibold text-black/80">Assunto: {samples[i].subject}</p>
-            <p className="text-sm text-black/70">{WHEN[k]}</p>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-black/10 pt-3">
-              <Link href={previewHref(k)} className={linkButton}>
-                Editar textos e ver prévia
+            <div className="flex flex-wrap items-center gap-2 border-t border-[#f0efee] px-4 py-3 lg:px-5">
+              <Link href={previewHref(k)} className={smallButton}>
+                Editar textos e prévia
               </Link>
-              <Link href={`${previewHref(k)}#enviar-teste`} className={linkButton}>
+              <Link href={`${previewHref(k)}#enviar-teste`} className={smallButton}>
                 Enviar teste
               </Link>
             </div>
@@ -71,11 +73,7 @@ export async function SystemEmailList({ viewer }: { viewer: Customer }) {
   );
 }
 
-const tab = (active: boolean) =>
-  cn(
-    "flex h-8 items-center rounded-md px-3 text-sm font-semibold transition",
-    active ? "bg-[#121212] text-white" : "text-black hover:bg-black/5",
-  );
+const smallButton = cn(secondaryButton, "h-9 rounded-[10px] px-3");
 
 export async function SystemEmailPreview({ kind, mobile, viewer }: { kind: EmailKind; mobile: boolean; viewer: Customer }) {
   // Imagens dentro do HTML: a prévia funciona mesmo com o site em localhost.
@@ -92,18 +90,18 @@ export async function SystemEmailPreview({ kind, mobile, viewer }: { kind: Email
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="E-mails do sistema" className="flex flex-wrap gap-1 rounded-lg border border-black/15 bg-white p-1">
+        <nav aria-label="E-mails do sistema" className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0">
           {KINDS.map((k) => (
-            <Link key={k} href={previewHref(k, mobile)} aria-current={k === kind ? "page" : undefined} className={tab(k === kind)}>
+            <Link key={k} href={previewHref(k, mobile)} aria-current={k === kind ? "page" : undefined} className={pillClass(k === kind)}>
               {EMAIL_KINDS[k]}
             </Link>
           ))}
         </nav>
-        <nav aria-label="Largura" className="flex gap-1 rounded-lg border border-black/15 bg-white p-1">
-          <Link href={previewHref(kind, false)} aria-current={!mobile ? "page" : undefined} className={tab(!mobile)}>
+        <nav aria-label="Largura" className="flex gap-2">
+          <Link href={previewHref(kind, false)} aria-current={!mobile ? "page" : undefined} className={pillClass(!mobile)}>
             Computador
           </Link>
-          <Link href={previewHref(kind, true)} aria-current={mobile ? "page" : undefined} className={tab(mobile)}>
+          <Link href={previewHref(kind, true)} aria-current={mobile ? "page" : undefined} className={pillClass(mobile)}>
             Celular
           </Link>
         </nav>
@@ -131,12 +129,12 @@ export async function SystemEmailPreview({ kind, mobile, viewer }: { kind: Email
       />
 
       <div className={cn(card, "p-4")}>
-        <p className="text-xs font-semibold tracking-widest text-black/60">ASSUNTO</p>
-        <p className="font-semibold text-black">{email.subject}</p>
-        <p className="mt-1 text-sm text-black/70">{WHEN[kind]}</p>
+        <p className="text-xs font-semibold tracking-[0.6px] text-[#5c5c5a] uppercase">Assunto</p>
+        <p className="font-semibold text-[#121212]">{email.subject}</p>
+        <p className="mt-1 text-sm text-[#5c5c5a]">{WHEN[kind]}</p>
       </div>
 
-      <div className="flex justify-center rounded-xl border border-black/10 bg-[#e9e9e9] p-3 sm:p-6">
+      <div className="flex justify-center rounded-[18px] border border-[#e7e5e4] bg-[#e9e9e9] p-3 sm:p-6">
         <iframe
           title={`Prévia: ${EMAIL_KINDS[kind]}`}
           srcDoc={email.html}
@@ -144,7 +142,7 @@ export async function SystemEmailPreview({ kind, mobile, viewer }: { kind: Email
           className={cn("h-[1180px] rounded-lg border-0 bg-[#e9e9e9]", mobile ? "w-[375px]" : "w-full max-w-[680px]")}
         />
       </div>
-      <p className="text-xs text-black/60">
+      <p className="text-xs text-[#6b6b69]">
         Prévia com seus dados e o primeiro serviço do catálogo; a data é amanhã às 10:00. No envio real entram os dados de cada cliente.
       </p>
 

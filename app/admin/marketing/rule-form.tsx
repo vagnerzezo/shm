@@ -26,7 +26,7 @@ export function RuleForm({
     <form action={action} className={cn(card, "flex flex-col gap-4 p-5")}>
       <input type="hidden" name="canal" value={channel} />
       {rule && <input type="hidden" name="id" value={rule.id} />}
-      <h3 className="text-lg font-bold text-black">{rule ? "Editar regra" : "Nova regra"}</h3>
+      <h3 className="text-lg font-bold text-[#121212]">{rule ? "Editar regra" : "Nova regra"}</h3>
 
       <div className="grid gap-4 sm:grid-cols-[1fr_160px]">
         <label>
@@ -71,13 +71,13 @@ export function RuleForm({
         Regra ativa
       </label>
 
-      <p className="text-xs text-black/60">
+      <p className="text-xs text-[#6b6b69]">
         Conta a partir da última visita do cliente. Se ele marcar um novo horário antes do prazo, o envio é
         cancelado. Ao criar a regra ou mudar o prazo, ela só vale para ausências que vencem a partir de hoje.
       </p>
 
       {state.error && (
-        <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
           {state.error}
         </p>
       )}

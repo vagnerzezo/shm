@@ -55,8 +55,8 @@ export function SystemEmailTextsForm({
       <form ref={form} action={action} className="flex flex-col gap-4">
         <input type="hidden" name="modelo" value={kind} />
         <div>
-          <h2 className="font-bold text-black">Textos do e-mail</h2>
-          <p className="text-sm text-black/70">
+          <h2 className="font-bold text-[#121212]">Textos do e-mail</h2>
+          <p className="text-sm text-[#5c5c5a]">
             O botão com o link, o card com os dados e o rodapé com os dados do
             estúdio são colocados pelo sistema.
           </p>
@@ -94,19 +94,19 @@ export function SystemEmailTextsForm({
               />
             )}
             {f.hint && (
-              <span className="mt-1 block text-xs text-black/60">{f.hint}</span>
+              <span className="mt-1 block text-xs text-[#6b6b69]">{f.hint}</span>
             )}
           </label>
         ))}
 
-        <div className="rounded-lg bg-black/5 px-3 py-2.5 text-xs text-black/70">
-          <p className="font-semibold text-black/80">
+        <div className="rounded-lg bg-black/5 px-3 py-2.5 text-xs text-[#5c5c5a]">
+          <p className="font-semibold text-[#3f3f3d]">
             Marcadores (trocados pelos dados de cada cliente):
           </p>
           <ul className="mt-1 grid gap-x-4 gap-y-0.5 sm:grid-cols-2">
             {Object.entries(spec.vars).map(([v, label]) => (
               <li key={v}>
-                <code className="font-semibold text-black">{`{${v}}`}</code>{" "}
+                <code className="font-semibold text-[#121212]">{`{${v}}`}</code>{" "}
                 {label}
               </li>
             ))}
@@ -124,7 +124,7 @@ export function SystemEmailTextsForm({
         </button>
       </form>
       {/* Fora do formulário: a confirmação tem o próprio <form>. */}
-      {reset && <div className="border-t border-black/10 pt-3">{reset}</div>}
+      {reset && <div className="border-t border-[#f0efee] pt-3">{reset}</div>}
     </div>
   );
 }

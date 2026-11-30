@@ -12,8 +12,8 @@ export function SystemEmailTestForm({ kind, defaultEmail }: { kind: string; defa
     <form action={action} className={cn(card, "flex flex-col gap-3 p-4")}>
       <input type="hidden" name="modelo" value={kind} />
       <div>
-        <h2 className="font-bold text-black">Enviar teste</h2>
-        <p className="text-sm text-black/70">Manda este modelo com o assunto marcado como [Teste].</p>
+        <h2 className="font-bold text-[#121212]">Enviar teste</h2>
+        <p className="text-sm text-[#5c5c5a]">Manda este modelo com o assunto marcado como [Teste].</p>
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <label className="flex-1">
@@ -26,7 +26,7 @@ export function SystemEmailTestForm({ kind, defaultEmail }: { kind: string; defa
       </div>
       <FormError message={state.error} />
       {state.sentTo && (
-        <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+        <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
           Teste enviado para {state.sentTo}.
         </p>
       )}

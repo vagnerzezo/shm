@@ -60,7 +60,7 @@ export function TemplateForm({ template, channel: initialChannel }: { template?:
       {template && <input type="hidden" name="id" value={template.id} />}
 
       <div className="flex min-w-0 flex-col gap-4">
-        <h2 className="text-lg font-bold text-black">{template ? "Editar template" : "Novo template"}</h2>
+        <h2 className="text-lg font-bold text-[#121212]">{template ? "Editar template" : "Novo template"}</h2>
 
         <div className="grid gap-4 sm:grid-cols-[1fr_180px]">
           <label>
@@ -108,7 +108,7 @@ export function TemplateForm({ template, channel: initialChannel }: { template?:
         <div>
           <span className="flex items-baseline justify-between">
             <span className={labelClass}>Conteúdo</span>
-            <span className={cn("text-xs", body.length > limit ? "font-semibold text-red-700" : "text-black/50")}>
+            <span className={cn("text-xs", body.length > limit ? "font-semibold text-red-700" : "text-[#6b6b69]")}>
               {body.length}/{limit}
             </span>
           </span>
@@ -148,7 +148,7 @@ export function TemplateForm({ template, channel: initialChannel }: { template?:
                 type="button"
                 title={v.label}
                 onClick={() => insert(v.key)}
-                className="rounded-md border border-black/15 bg-white px-2 py-1 font-mono text-xs text-black transition hover:border-black hover:bg-black/5"
+                className="rounded-md border border-[#e7e5e4] bg-white px-2 py-1 font-mono text-xs text-[#121212] transition hover:border-black hover:bg-black/5"
               >
                 {`{{${v.key}}}`}
               </button>
@@ -182,7 +182,7 @@ export function TemplateForm({ template, channel: initialChannel }: { template?:
         </div>
 
         {state.error && (
-          <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+          <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
             {state.error}
           </p>
         )}
@@ -207,30 +207,30 @@ export function TemplateForm({ template, channel: initialChannel }: { template?:
         onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
-        className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl overflow-hidden rounded-2xl bg-white p-0 text-black shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm open:flex open:flex-col"
+        className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl overflow-hidden rounded-2xl bg-white p-0 text-[#121212] shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm open:flex open:flex-col"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-black/10 px-6 py-4">
+        <div className="flex items-start justify-between gap-4 border-b border-[#f0efee] px-6 py-4">
           <div>
             <h2 id="previa-template" className="text-lg font-semibold">
               Prévia {channel === "email" ? "do e-mail" : "da mensagem"}
             </h2>
-            <p className="text-xs text-black/60">Com dados de exemplo no lugar das variáveis.</p>
+            <p className="text-xs text-[#6b6b69]">Com dados de exemplo no lugar das variáveis.</p>
           </div>
           <button
             type="button"
             aria-label="Fechar prévia"
             onClick={() => previewRef.current?.close()}
-            className="-mr-2 inline-flex size-9 items-center justify-center rounded-lg text-black/60 transition hover:bg-black/5 hover:text-black"
+            className="-mr-2 inline-flex size-9 items-center justify-center rounded-lg text-[#6b6b69] transition hover:bg-black/5 hover:text-[#121212]"
           >
             <XIcon className="size-5" />
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto bg-black/[0.03] p-4 sm:p-6">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-[#fafaf9] p-4 sm:p-6">
           {channel === "email" ? (
-            <div className="overflow-hidden rounded-xl border border-black/10 bg-white">
-              <div className="border-b border-black/10 px-5 py-3 text-sm">
-                <p className="text-xs text-black/50">Assunto</p>
+            <div className="overflow-hidden rounded-xl border border-[#f0efee] bg-white">
+              <div className="border-b border-[#f0efee] px-5 py-3 text-sm">
+                <p className="text-xs text-[#6b6b69]">Assunto</p>
                 <p className="font-semibold">{renderTemplate(subject, sampleValues) || "Sem assunto"}</p>
               </div>
               <div className="px-5 py-5" style={{ fontFamily: "Arial, sans-serif", fontSize: 15, color: "#121212" }}>
@@ -240,10 +240,10 @@ export function TemplateForm({ template, channel: initialChannel }: { template?:
                     dangerouslySetInnerHTML={{ __html: renderHtmlTemplate(sanitizeHtml(body), sampleValues) }}
                   />
                 ) : (
-                  <p className="text-sm text-black/50">O conteúdo aparece aqui.</p>
+                  <p className="text-sm text-[#6b6b69]">O conteúdo aparece aqui.</p>
                 )}
-                <hr className="my-6 border-black/15" />
-                <p className="text-xs text-black/50">
+                <hr className="my-6 border-[#e7e5e4]" />
+                <p className="text-xs text-[#6b6b69]">
                   Você recebe este e-mail porque autorizou comunicações do {sampleValues.estudio}. Para deixar de
                   receber, acesse sua conta.
                 </p>

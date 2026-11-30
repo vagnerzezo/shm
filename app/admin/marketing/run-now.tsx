@@ -14,7 +14,7 @@ export function RunNow() {
         {pending ? "Executando..." : "Executar agora"}
       </button>
       {r && (
-        <p role="status" className="text-sm text-black/70">
+        <p role="status" className="text-sm text-[#5c5c5a]">
           {r.sent} enviados · {r.failed} com falha · {r.scheduled} agendados · {r.cancelled} cancelados
         </p>
       )}

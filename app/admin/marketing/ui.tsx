@@ -7,6 +7,9 @@ import { cn } from "@/lib/utils";
 export {
   Badge,
   card,
+  dangerLink,
+  EmptyState,
+  fabClass,
   fieldClass,
   labelClass,
   linkButton,
@@ -14,6 +17,8 @@ export {
   secondaryButton,
   Stat,
   switchClass,
+  switchKnob,
+  switchTrack,
 } from "@/app/_components/ui";
 
 const statusTone: Record<DispatchStatus, "dark" | "muted" | "red" | "outline"> = {
@@ -41,15 +46,39 @@ export const dispatchStatuses = Object.entries(statusLabel).map(([id, label]) =>
   label,
 }));
 
-/** Interruptor que liga ou desliga os envios automáticos de um canal. */
-export function ChannelSwitch({ channel, enabled, label }: { channel: Channel; enabled: boolean; label: string }) {
+/** Interruptor que grava ao tocar: um formulário com os `fields` e um botão `role="switch"`. */
+export function ActionSwitch({
+  action,
+  fields,
+  on,
+  label,
+}: {
+  action: (formData: FormData) => Promise<void>;
+  fields: Record<string, string>;
+  on: boolean;
+  label: string;
+}) {
   return (
-    <form action={setChannelEnabled} className="flex">
-      <input type="hidden" name="canal" value={channel} />
-      <input type="hidden" name="ativo" value={String(!enabled)} />
-      <button type="submit" role="switch" aria-checked={enabled} aria-label={label} className={cn(switchTrack, enabled && "bg-[#121212]")}>
-        <span aria-hidden="true" className={cn(switchKnob, enabled && "translate-x-5")} />
+    <form action={action} className="flex">
+      {Object.entries(fields).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
+      <button type="submit" role="switch" aria-checked={on} aria-label={label} className={cn(switchTrack, on && "bg-[#121212]")}>
+        <span aria-hidden="true" className={cn(switchKnob, on && "translate-x-5")} />
       </button>
     </form>
+  );
+}
+
+/** Interruptor que liga ou desliga os envios automáticos de um canal. */
+export function ChannelSwitch({ channel, enabled, label }: { channel: Channel; enabled: boolean; label: string }) {
+  return <ActionSwitch action={setChannelEnabled} fields={{ canal: channel, ativo: String(!enabled) }} on={enabled} label={label} />;
+}
+
+/** Seletor em pílulas (canal, e-mail do sistema, largura da prévia). */
+export function pillClass(active: boolean) {
+  return cn(
+    "flex h-[38px] shrink-0 items-center rounded-full border px-4 text-sm font-semibold whitespace-nowrap transition",
+    active ? "border-[#121212] bg-[#121212] text-white" : "border-[#e7e5e4] bg-white text-[#121212] hover:border-[#121212]",
   );
 }

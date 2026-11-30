@@ -72,7 +72,7 @@ const groups: Tool[][] = [
 ];
 
 const toolButton =
-  "inline-flex h-8 min-w-8 items-center justify-center rounded-md px-1.5 text-xs font-bold text-black/80 transition hover:bg-black/10 hover:text-black disabled:opacity-40";
+  "inline-flex h-8 min-w-8 items-center justify-center rounded-md px-1.5 text-xs font-bold text-[#3f3f3d] transition hover:bg-black/10 hover:text-[#121212] disabled:opacity-40";
 
 /** Editor visual de HTML para o conteúdo dos e-mails (com aba para o código). */
 export function RichTextEditor({ value, onChange, onFocus, placeholder, ref }: Props) {
@@ -219,7 +219,7 @@ export function RichTextEditor({ value, onChange, onFocus, placeholder, ref }: P
 
   return (
     <div className="mt-1.5">
-      <div role="tablist" aria-label="Modo do editor" className="mb-2 inline-flex rounded-lg border border-black/15 bg-white p-0.5">
+      <div role="tablist" aria-label="Modo do editor" className="mb-2 inline-flex rounded-lg border border-[#e7e5e4] bg-white p-0.5">
         {(
           [
             ["visual", "Visual", <Type key="i" className="size-3.5" />],
@@ -234,7 +234,7 @@ export function RichTextEditor({ value, onChange, onFocus, placeholder, ref }: P
             onClick={() => switchMode(id)}
             className={cn(
               "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition",
-              mode === id ? "bg-black/10 text-black" : "text-black/60 hover:text-black",
+              mode === id ? "bg-black/10 text-[#121212]" : "text-[#6b6b69] hover:text-[#121212]",
             )}
           >
             {icon}
@@ -243,16 +243,16 @@ export function RichTextEditor({ value, onChange, onFocus, placeholder, ref }: P
         ))}
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-black/20 bg-white focus-within:border-black">
+      <div className="overflow-hidden rounded-xl border border-[#e7e5e4] bg-white focus-within:border-[#121212]">
         {mode === "visual" && (
           <div
             role="toolbar"
             aria-label="Formatação"
-            className="flex flex-wrap items-center gap-0.5 border-b border-black/10 bg-black/[0.03] px-2 py-1.5"
+            className="flex flex-wrap items-center gap-0.5 border-b border-[#f0efee] bg-[#fafaf9] px-2 py-1.5"
           >
             {groups.map((group, i) => (
               <div key={i} className="flex items-center gap-0.5">
-                {i > 0 && <span aria-hidden className="mx-1 h-5 w-px bg-black/15" />}
+                {i > 0 && <span aria-hidden className="mx-1 h-5 w-px bg-[#e7e5e4]" />}
                 {group.map((tool) => (
                   <button
                     key={tool.label}
@@ -262,21 +262,21 @@ export function RichTextEditor({ value, onChange, onFocus, placeholder, ref }: P
                     aria-pressed={tool.stateful ? Boolean(active[tool.command]) : undefined}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => exec(tool.command, tool.arg)}
-                    className={cn(toolButton, active[tool.command] && "bg-black/10 text-black")}
+                    className={cn(toolButton, active[tool.command] && "bg-black/10 text-[#121212]")}
                   >
                     {tool.icon ?? tool.text}
                   </button>
                 ))}
               </div>
             ))}
-            <span aria-hidden className="mx-1 h-5 w-px bg-black/15" />
+            <span aria-hidden className="mx-1 h-5 w-px bg-[#e7e5e4]" />
             <button
               type="button"
               title="Inserir link"
               aria-label="Inserir link"
               onMouseDown={(e) => e.preventDefault()}
               onClick={openLink}
-              className={cn(toolButton, linkOpen && "bg-black/10 text-black")}
+              className={cn(toolButton, linkOpen && "bg-black/10 text-[#121212]")}
             >
               <Link className={iconClass} />
             </button>
@@ -301,7 +301,7 @@ export function RichTextEditor({ value, onChange, onFocus, placeholder, ref }: P
             >
               <ImageIcon className={iconClass} />
             </button>
-            <span aria-hidden className="mx-1 h-5 w-px bg-black/15" />
+            <span aria-hidden className="mx-1 h-5 w-px bg-[#e7e5e4]" />
             <button
               type="button"
               title="Limpar formatação"
@@ -327,7 +327,7 @@ export function RichTextEditor({ value, onChange, onFocus, placeholder, ref }: P
         )}
 
         {mode === "visual" && linkOpen && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-black/10 px-3 py-2">
+          <div className="flex flex-wrap items-center gap-2 border-b border-[#f0efee] px-3 py-2">
             <input
               autoFocus
               type="text"
@@ -342,19 +342,19 @@ export function RichTextEditor({ value, onChange, onFocus, placeholder, ref }: P
                 if (e.key === "Escape") setLinkOpen(false);
               }}
               placeholder="https://... ou {{link_agendamento}}"
-              className="h-8 min-w-0 flex-1 rounded-md border border-black/20 px-2 text-sm focus:border-black focus:outline-none"
+              className="h-8 min-w-0 flex-1 rounded-md border border-[#e7e5e4] px-2 text-sm focus:border-[#121212] focus:outline-none"
             />
             <button
               type="button"
               onClick={() => setLinkUrl("{{link_agendamento}}")}
-              className="h-8 rounded-md px-2 font-mono text-xs text-black/70 hover:bg-black/5 hover:text-black"
+              className="h-8 rounded-md px-2 font-mono text-xs text-[#5c5c5a] hover:bg-black/5 hover:text-[#121212]"
             >
               {"{{link_agendamento}}"}
             </button>
             <button type="button" onClick={applyLink} className="h-8 rounded-md bg-[#121212] px-3 text-xs font-semibold text-white">
               Aplicar
             </button>
-            <button type="button" onClick={() => setLinkOpen(false)} className="h-8 rounded-md px-2 text-xs font-semibold text-black/60">
+            <button type="button" onClick={() => setLinkOpen(false)} className="h-8 rounded-md px-2 text-xs font-semibold text-[#6b6b69]">
               Cancelar
             </button>
           </div>
@@ -363,7 +363,7 @@ export function RichTextEditor({ value, onChange, onFocus, placeholder, ref }: P
         {mode === "visual" ? (
           <div className="relative">
             {isEmpty && placeholder && (
-              <p aria-hidden className="pointer-events-none absolute inset-x-4 top-3 text-sm text-black/40">
+              <p aria-hidden className="pointer-events-none absolute inset-x-4 top-3 text-sm text-[#6b6b69]">
                 {placeholder}
               </p>
             )}
@@ -395,7 +395,7 @@ export function RichTextEditor({ value, onChange, onFocus, placeholder, ref }: P
                 e.preventDefault();
                 void uploadImages(files);
               }}
-              className="rich-content min-h-52 px-4 py-3 text-sm text-black focus:outline-none"
+              className="rich-content min-h-52 px-4 py-3 text-sm text-[#121212] focus:outline-none"
             />
           </div>
         ) : (
@@ -407,19 +407,19 @@ export function RichTextEditor({ value, onChange, onFocus, placeholder, ref }: P
             onFocus={onFocus}
             spellCheck={false}
             rows={12}
-            className="block min-h-52 w-full resize-y px-4 py-3 font-mono text-xs leading-relaxed text-black focus:outline-none"
+            className="block min-h-52 w-full resize-y px-4 py-3 font-mono text-xs leading-relaxed text-[#121212] focus:outline-none"
           />
         )}
       </div>
 
-      {uploading && <p className="mt-1.5 text-xs text-black/60">Enviando imagem...</p>}
+      {uploading && <p className="mt-1.5 text-xs text-[#6b6b69]">Enviando imagem...</p>}
       {uploadError && (
         <p role="alert" className="mt-1.5 text-xs font-semibold text-red-700">
           {uploadError}
         </p>
       )}
       {mode === "visual" && !uploading && !uploadError && (
-        <p className="mt-1.5 text-xs text-black/50">Dica: cole ou arraste imagens direto no texto (PNG, JPG, GIF ou WebP, até 5 MB).</p>
+        <p className="mt-1.5 text-xs text-[#6b6b69]">Dica: cole ou arraste imagens direto no texto (PNG, JPG, GIF ou WebP, até 5 MB).</p>
       )}
     </div>
   );

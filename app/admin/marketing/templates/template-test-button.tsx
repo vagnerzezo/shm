@@ -3,9 +3,9 @@
 import { useActionState } from "react";
 import { sendTemplateTestAction } from "@/app/_lib/marketing-actions";
 import { cn } from "@/lib/utils";
-import { fieldClass, linkButton, primaryButton, secondaryButton } from "../ui";
+import { fieldClass, labelClass, linkButton, primaryButton, secondaryButton } from "../ui";
 
-export function TemplateTestButton({ id, name }: { id: string; name: string }) {
+export function TemplateTestButton({ id, name, className = linkButton }: { id: string; name: string; className?: string }) {
   const [state, action, pending] = useActionState(sendTemplateTestAction, { error: null, sent: false });
 
   return (
@@ -16,7 +16,7 @@ export function TemplateTestButton({ id, name }: { id: string; name: string }) {
           const dialog = event.currentTarget.nextElementSibling;
           if (dialog instanceof HTMLDialogElement) dialog.showModal();
         }}
-        className={linkButton}
+        className={className}
       >
         Enviar teste
       </button>
@@ -25,18 +25,18 @@ export function TemplateTestButton({ id, name }: { id: string; name: string }) {
         onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
-        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white p-0 text-black shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-[20px] bg-white p-0 text-[#121212] shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
       >
         <form action={action} className="p-7">
           <input type="hidden" name="id" value={id} />
-          <h2 id={`teste-${id}`} className="text-xl font-semibold">
+          <h2 id={`teste-${id}`} className="text-xl font-bold">
             Enviar teste
           </h2>
-          <p className="mt-2 text-sm text-black/70">
-            Envie uma prévia de <strong className="font-semibold text-black">{name}</strong> para conferir o conteúdo.
+          <p className="mt-2 text-sm text-[#5c5c5a]">
+            Envie uma prévia de <strong className="font-semibold text-[#121212]">{name}</strong> para conferir o conteúdo.
           </p>
           <label className="mt-5 block">
-            <span className="block text-xs font-semibold tracking-wide text-black/70">E-mail de destino</span>
+            <span className={labelClass}>E-mail de destino</span>
             <input
               name="email"
               type="email"
@@ -47,12 +47,12 @@ export function TemplateTestButton({ id, name }: { id: string; name: string }) {
             />
           </label>
           {state.error && (
-            <p role="alert" className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+            <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
               {state.error}
             </p>
           )}
           {state.sent && (
-            <p role="status" className="mt-4 rounded-lg bg-green-50 px-4 py-3 text-sm font-medium text-green-800">
+            <p role="status" className="mt-4 rounded-xl bg-green-50 px-4 py-3 text-sm font-medium text-green-800">
               Teste enviado com sucesso.
             </p>
           )}

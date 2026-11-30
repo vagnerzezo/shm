@@ -1,13 +1,13 @@
 import Link from "next/link";
-import { ConfirmButton } from "@/app/_components/confirm-button";
+import { RowMenu } from "@/app/_components/row-menu";
 import { PlusIcon } from "@/app/_components/icons";
 import type { Channel, SendRule } from "@/app/_lib/db";
 import { emailProviderReady, getMarketingData, resolveTemplate } from "@/app/_lib/marketing";
-import { deleteRule, setChannelEnabled, setDefaultTemplate, toggleRule } from "@/app/_lib/marketing-actions";
+import { deleteRule, setDefaultTemplate, toggleRule } from "@/app/_lib/marketing-actions";
 import { channelLabel } from "@/app/_lib/marketing-template";
 import { cn } from "@/lib/utils";
 import { RuleForm } from "./rule-form";
-import { Badge, card, fieldClass, labelClass, linkButton, primaryButton, secondaryButton } from "./ui";
+import { ActionSwitch, Badge, card, ChannelSwitch, EmptyState, fabClass, fieldClass, primaryButton, secondaryButton } from "./ui";
 
 const paths: Record<Channel, string> = { email: "/admin/marketing/emails", mensagem: "/admin/marketing/mensagens" };
 
@@ -43,14 +43,13 @@ export async function ChannelSettings({
 
   return (
     <div className="flex flex-col gap-5">
-      <section className={cn(card, "flex flex-wrap items-center gap-4 p-5")}>
+      <section className={cn(card, "flex items-start gap-4 p-4 lg:rounded-[20px] lg:p-5")}>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <h2 className="text-lg font-bold text-black">Envios automáticos de {plural}</h2>
-            <Badge tone={settings.enabled ? "dark" : "muted"}>{settings.enabled ? "Ligado" : "Desligado"}</Badge>
-          </div>
-          <p className="mt-1 text-sm text-black/70">
-            {authorized} {authorized === 1 ? "cliente autorizou" : "clientes autorizaram"} receber {plural}.{" "}
+          <h2 className="text-lg font-bold text-[#121212]">
+            Envios automáticos de <span className="whitespace-nowrap">{plural}</span>
+          </h2>
+          <p className="mt-1 text-sm text-[#5c5c5a]">
+            {authorized} {authorized === 1 ? "cliente autorizou" : "clientes autorizaram"} receber <span className="whitespace-nowrap">{plural}</span>.{" "}
             {channel === "email"
               ? emailProviderReady()
                 ? "Envio pelo Resend configurado."
@@ -58,21 +57,15 @@ export async function ChannelSettings({
               : "As mensagens chegam na conversa do cliente no chat do sistema."}
           </p>
         </div>
-        <form action={setChannelEnabled}>
-          <input type="hidden" name="canal" value={channel} />
-          <input type="hidden" name="ativo" value={String(!settings.enabled)} />
-          <button className={settings.enabled ? secondaryButton : primaryButton}>
-            {settings.enabled ? `Desligar ${plural}` : `Ligar ${plural}`}
-          </button>
-        </form>
+        <ChannelSwitch channel={channel} enabled={settings.enabled} label={`Envios automáticos de ${plural}`} />
       </section>
 
-      <section className={cn(card, "p-5")}>
-        <h2 className="text-lg font-bold text-black">Template padrão</h2>
-        <p className="mt-1 text-sm text-black/70">Usado pelas regras de {label} que não escolhem um template próprio.</p>
+      <section className={cn(card, "p-4 lg:rounded-[20px] lg:p-5")}>
+        <h2 className="text-lg font-bold text-[#121212]">Template padrão</h2>
+        <p className="mt-1 text-sm text-[#5c5c5a]">Usado pelas regras de {label} que não escolhem um template próprio.</p>
         <form action={setDefaultTemplate} className="mt-3 flex flex-wrap items-end gap-2">
           <input type="hidden" name="canal" value={channel} />
-          <label className="min-w-60 flex-1">
+          <label className="w-full sm:w-auto sm:min-w-60 sm:flex-1">
             <span className="sr-only">Template padrão</span>
             <select name="id" defaultValue={defaultTemplate?.id ?? ""} className={fieldClass}>
               <option value="">Nenhum</option>
@@ -93,11 +86,11 @@ export async function ChannelSettings({
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <div className="mr-auto">
-            <h2 className="text-lg font-bold text-black">Regras de envio</h2>
-            <p className="text-sm text-black/70">Cada regra envia uma vez por ciclo de ausência do cliente.</p>
+            <h2 className="text-lg font-bold text-[#121212]">Regras de envio</h2>
+            <p className="text-sm text-[#5c5c5a]">Cada regra envia uma vez por ciclo de ausência do cliente.</p>
           </div>
           {!creating && !editing && (
-            <Link href={`${paths[channel]}?nova=1`} className={primaryButton}>
+            <Link href={`${paths[channel]}?nova=1`} className={cn(primaryButton, "max-lg:hidden")}>
               <PlusIcon className="size-4" />
               Nova regra
             </Link>
@@ -116,70 +109,76 @@ export async function ChannelSettings({
         )}
 
         {rules.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-black/25 py-12 text-center text-black/70">
-            Nenhuma regra de {label} ainda.
-          </p>
+          <EmptyState>Nenhuma regra de {label} ainda.</EmptyState>
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className={cn(card, "divide-y divide-[#f0efee] overflow-hidden lg:rounded-[20px]")}>
             {rules.map((rule) => {
               const info = templateInfo(rule);
               const pending = dispatches.filter((d) => d.ruleId === rule.id && d.status === "pendente").length;
               const sent = dispatches.filter((d) => d.ruleId === rule.id && d.status === "enviado").length;
               return (
-                <li key={rule.id} className={cn(card, "flex flex-wrap items-center gap-4 p-4", !rule.active && "opacity-70")}>
-                  <div className="grid size-14 shrink-0 place-items-center rounded-lg bg-[#121212] text-center text-white">
-                    <span className="text-lg leading-none font-bold">{rule.daysAfter}</span>
-                    <span className="text-[10px] font-semibold tracking-wide">DIAS</span>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-semibold text-black">{rule.name}</h3>
-                      <Badge tone={rule.active ? "outline" : "muted"}>{rule.active ? "Ativa" : "Pausada"}</Badge>
-                    </div>
-                    <p className="text-sm text-black/70">
-                      Após {rule.daysAfter} {rule.daysAfter === 1 ? "dia" : "dias"} sem novo agendamento
-                    </p>
-                    <p className={cn("text-sm", info.warn ? "font-semibold text-amber-800" : "text-black/70")}>
-                      Template: {info.text}
-                    </p>
-                    <p className="text-xs text-black/50">
-                      {pending} {pending === 1 ? "pendente" : "pendentes"} · {sent}{" "}
-                      {sent === 1 ? "enviado" : "enviados"}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <Link href={`${paths[channel]}?editar=${rule.id}`} className={linkButton}>
-                      Editar
-                    </Link>
-                    <form action={toggleRule}>
-                      <input type="hidden" name="id" value={rule.id} />
-                      <button className={linkButton}>{rule.active ? "Pausar" : "Retomar"}</button>
-                    </form>
-                    <ConfirmButton
-                      action={deleteRule}
-                      fields={{ id: rule.id }}
-                      title={`Excluir a regra “${rule.name}”?`}
-                      description={
+                <li key={rule.id} className="flex items-start gap-3 px-4 py-3.5 lg:gap-4 lg:px-5 lg:py-4">
+                  <Link
+                    href={`${paths[channel]}?editar=${rule.id}`}
+                    className={cn("flex min-w-0 flex-1 items-start gap-3 lg:gap-4", !rule.active && "opacity-60")}
+                  >
+                    <span className="grid size-[52px] shrink-0 place-items-center rounded-[14px] bg-[#121212] text-center text-white">
+                      <span>
+                        <span className="block text-lg leading-none font-bold">{rule.daysAfter}</span>
+                        <span className="block text-[10px] font-semibold tracking-wide">{rule.daysAfter === 1 ? "DIA" : "DIAS"}</span>
+                      </span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="text-[15px] font-semibold text-[#121212]">{rule.name}</span>
+                        {!rule.active && <Badge>Pausada</Badge>}
+                      </span>
+                      <span className="block text-[13px] text-[#5c5c5a]">
+                        Após {rule.daysAfter} {rule.daysAfter === 1 ? "dia" : "dias"} sem novo agendamento
+                      </span>
+                      <span className={cn("block text-[13px]", info.warn ? "font-semibold text-amber-800" : "text-[#5c5c5a]")}>
+                        Template: {info.text}
+                      </span>
+                      <span className="block text-xs text-[#6b6b69]">
+                        {pending} {pending === 1 ? "pendente" : "pendentes"} · {sent} {sent === 1 ? "enviado" : "enviados"}
+                      </span>
+                    </span>
+                  </Link>
+                  <ActionSwitch action={toggleRule} fields={{ id: rule.id }} on={rule.active} label={`Regra ativa: ${rule.name}`} />
+                  <RowMenu
+                    label={`Mais ações de ${rule.name}`}
+                    items={[]}
+                    danger={{
+                      label: "Excluir",
+                      action: deleteRule,
+                      fields: { id: rule.id },
+                      title: `Excluir a regra “${rule.name}”?`,
+                      description:
                         pending > 0
                           ? `${pending} ${pending === 1 ? "envio pendente é cancelado" : "envios pendentes são cancelados"}. O que já foi enviado continua no histórico.`
-                          : "O que já foi enviado continua no histórico."
-                      }
-                      confirmLabel="Excluir regra"
-                      successMessage="Regra excluída."
-                      className="text-sm font-semibold text-red-700 underline-offset-4 hover:underline"
-                    >
-                      Excluir
-                    </ConfirmButton>
-                  </div>
+                          : "O que já foi enviado continua no histórico.",
+                      confirmLabel: "Excluir regra",
+                      successMessage: "Regra excluída.",
+                    }}
+                  />
                 </li>
               );
             })}
           </ul>
         )}
-        <p className={cn(labelClass, "font-normal")}>
-          Pausar ou excluir uma regra remove os envios pendentes dela; o que já foi enviado continua no histórico.
+        {/* Celular: espaço para o botão flutuante não cobrir o aviso. */}
+        <p className="text-[13px] text-[#5c5c5a] max-lg:pb-20">
+          Toque numa regra para editar. Pausar ou excluir uma regra remove os envios pendentes dela; o que já foi enviado
+          continua no histórico.
         </p>
       </section>
+
+      {!creating && !editing && (
+        <Link href={`${paths[channel]}?nova=1`} className={fabClass}>
+          <PlusIcon className="size-5" />
+          Nova regra
+        </Link>
+      )}
     </div>
   );
 }

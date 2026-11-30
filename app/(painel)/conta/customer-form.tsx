@@ -8,7 +8,7 @@ import { updateProfile } from "@/app/_lib/actions";
 import type { Consent } from "@/app/_lib/db";
 
 const inputClass =
-  "mt-2 h-12 w-full rounded-lg border border-black/20 bg-white px-4 text-sm text-black placeholder:text-black/50 focus:border-black focus:outline-none";
+  "mt-2 h-12 w-full rounded-lg border border-black/20 bg-white px-4 text-base text-black lg:text-sm placeholder:text-black/50 focus:border-black focus:outline-none";
 
 type Props = {
   name: string;

@@ -342,7 +342,7 @@ export function RichTextEditor({ value, onChange, onFocus, placeholder, ref }: P
                 if (e.key === "Escape") setLinkOpen(false);
               }}
               placeholder="https://... ou {{link_agendamento}}"
-              className="h-8 min-w-0 flex-1 rounded-md border border-[#e7e5e4] px-2 text-sm focus:border-[#121212] focus:outline-none"
+              className="h-8 min-w-0 flex-1 rounded-md border border-[#e7e5e4] px-2 text-base focus:border-[#121212] lg:text-sm focus:outline-none"
             />
             <button
               type="button"
@@ -395,7 +395,7 @@ export function RichTextEditor({ value, onChange, onFocus, placeholder, ref }: P
                 e.preventDefault();
                 void uploadImages(files);
               }}
-              className="rich-content min-h-52 px-4 py-3 text-sm text-[#121212] focus:outline-none"
+              className="rich-content min-h-52 px-4 py-3 text-base text-[#121212] lg:text-sm focus:outline-none"
             />
           </div>
         ) : (
@@ -407,7 +407,7 @@ export function RichTextEditor({ value, onChange, onFocus, placeholder, ref }: P
             onFocus={onFocus}
             spellCheck={false}
             rows={12}
-            className="block min-h-52 w-full resize-y px-4 py-3 font-mono text-xs leading-relaxed text-[#121212] focus:outline-none"
+            className="block min-h-52 w-full resize-y px-4 py-3 font-mono text-base leading-relaxed text-[#121212] focus:outline-none lg:text-xs"
           />
         )}
       </div>

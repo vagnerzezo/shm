@@ -18,7 +18,7 @@ export const authFormStyles = {
     label: "block text-[13px] font-semibold text-[#222]",
     gap: "mt-1.5",
     input:
-      "h-[52px] w-full rounded-[14px] border-[1.5px] border-[#dcdcdc] bg-[#f5f5f5] px-4 text-[15px] text-[#111] placeholder:text-[#6b6b6b] focus:border-[#111] focus:bg-white focus:outline-none",
+      "h-[52px] w-full rounded-[14px] border-[1.5px] border-[#dcdcdc] bg-[#f5f5f5] px-4 text-base text-[#111] lg:text-[15px] placeholder:text-[#6b6b6b] focus:border-[#111] focus:bg-white focus:outline-none",
     button:
       "mt-2 flex h-14 w-full items-center justify-center rounded-full bg-[#111] text-base font-semibold text-white shadow-[0_10px_24px_rgba(0,0,0,0.22)] transition hover:bg-black/85 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-black disabled:cursor-wait disabled:opacity-70",
   },

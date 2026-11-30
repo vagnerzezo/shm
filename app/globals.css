@@ -221,3 +221,18 @@ body {
     animation-delay: 0ms;
   }
 }
+
+/*
+ * O iPhone e o iPad dão zoom na tela ao tocar num campo com letra menor que 16px.
+ * Em telas de toque, todo campo usa 16px (inclusive o iPad deitado, que pega o
+ * tamanho de computador). Fica fora de @layer de propósito, para valer sobre
+ * classes como text-sm e text-[15px].
+ */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea,
+  [contenteditable="true"] {
+    font-size: 16px;
+  }
+}

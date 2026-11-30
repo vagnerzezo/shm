@@ -159,7 +159,7 @@ export function ChatPanel({
             rows={1}
             placeholder={placeholder}
             aria-label="Mensagem"
-            className={cn("max-h-40 min-h-11", client ? "py-2.5 pl-4 text-base lg:text-[15px]" : "text-sm")}
+            className={cn("max-h-40 min-h-11", client ? "py-2.5 pl-4 text-base lg:text-[15px]" : "text-base lg:text-sm")}
             onKeyDown={(e) => {
               // Enter envia; Shift+Enter quebra a linha.
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {

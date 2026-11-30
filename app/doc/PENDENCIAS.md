@@ -96,11 +96,14 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
   2. **iPhone de verdade:** teclado no chat (cliente e painel), área segura embaixo, folhas de baixo (reserva, "Mais"), interruptores de Marketing/Configurações.
   3. **Reserva de ponta a ponta no branch `dev`** (cliente com e-mail `delivered@resend.dev`): marcar, remarcar, cancelar; conferir agenda, sino e chat do admin.
   4. Pontos menores deixados para depois: os da lista "Pontos menores da revisão" da área do cliente, acima.
-- **Telas que ficaram fora do redesign** (levantamento de 2026-11-27, depois de publicar):
-  - **Página 404** (`app/not-found.tsx`): ainda a antiga (cartão sobre fundo cinza, título sem Barlow). Passar para o visual novo (fundo `#f5f5f4`, título em Barlow, botão como os outros).
-  - **Página de erro** ("Algo deu errado nesta tela", `app/admin/error.tsx` e as outras `error.tsx`): perto do visual novo, mas não revisada.
-  - **Conteúdo das abas Templates, E-mails, Mensagens e Histórico do Marketing:** sem desenho próprio; só ganharam as abas e o título novos e as cores/campos das peças comuns. O layout de dentro é o de antes.
-  - **"Minha agenda" do admin ligado a um profissional** (`/barbeiro`): usa a mesma Agenda, mas não foi conferida (o admin de teste não é ligado a profissional). Conferir marcando "Sou eu" num profissional, no branch `dev`.
+- **Telas que ficaram fora do redesign: feitas em 2026-11-30** (branch `feat/redesign-restantes`; o dono pediu para aplicar os padrões já aprovados, sem desenho novo):
+  - **404** (`app/not-found.tsx`) e **páginas de erro** no visual novo, com a peça comum `app/_components/status-screen.tsx`. Antes só o admin tinha página de erro; agora também a área do cliente (`app/(painel)/error.tsx`), a do barbeiro (`app/barbeiro/error.tsx`) e o resto (`app/error.tsx`, login, senha, descadastrar). A página de erro não foi vista no navegador (não há como provocar um erro sem mexer no código).
+  - **Marketing → Templates:** canal em pílulas; cartão com interruptor "Ativo" (grava ao tocar) e menu ⋮ com "Definir como padrão" e "Excluir"; Editar e Enviar teste como botões; "Novo template" flutuante no celular. E-mails do sistema no mesmo cartão; prévia com pílulas.
+  - **Marketing → E-mails e Mensagens:** "Envios automáticos" com interruptor (antes botão Ligar/Desligar); regras numa lista em um cartão, tocar na regra abre a edição, interruptor "Regra ativa" e ⋮ com Excluir; "Nova regra" flutuante no celular.
+  - **Marketing → Histórico:** envios numa lista em um cartão; vazio com o `EmptyState`. Formulários de template e regra só com as cores novas.
+  - Peças novas: `RowMenu` (`app/_components/row-menu.tsx`, o ⋮ genérico; Serviços passou a usar), `fabClass` em `ui.tsx` (botão flutuante; Agenda, Clientes e Serviços passaram a usar), `ActionSwitch` e `pillClass` em `app/admin/marketing/ui.tsx`.
+  - **Minha agenda do admin ligado a um profissional** (`/barbeiro`): conferida no `dev` (liguei e desliguei "Sou eu" no Heitor); já estava no visual novo.
+  - Conferido no navegador (1440 e 390 px) no branch `dev`: criar template e regra, ligar/desligar, definir padrão, excluir pelo ⋮ (o template e a regra de teste foram apagados no fim).
   - Já ajustadas sem desenho próprio (só conferidas e corrigidas o que destoava): ficha do cliente, novo cliente, nova reserva, Meu perfil, Meus dados do barbeiro, Esqueci a senha, Nova senha e Descadastrar.
 
 Em 2026-11-26 o dono pediu para deixar o acesso do Heitor (passo 1) e o domínio (passo 3) por último. O PWA e os avisos no celular (acima) já estão na `main` e no ar; falta instalar num celular de verdade e receber um aviso de verdade para conferir.

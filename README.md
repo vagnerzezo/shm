@@ -32,6 +32,24 @@ Migrações: `drizzle/`. Para o banco de teste, `pnpm test:migrate`; para o prin
 - `app/doc/MAPEAMENTO_SISTEMAS.md`: mapa do sistema, regras de negócio e riscos.
 - `app/doc/specs/` e `app/doc/plans/`: desenho e plano da API v1.
 
+## Branches: homolog → main
+
+- `main` é a produção: cada push nela publica o site na Vercel.
+- `homolog` é onde os ajustes são juntados e conferidos antes de ir para a `main`. Nasceu da `main` em 2026-12-01.
+- Fluxo de um ajuste:
+
+  ```bash
+  git checkout homolog && git pull
+  git checkout -b fix/nome-do-ajuste      # trabalhar e commitar aqui
+  git checkout homolog && git merge fix/nome-do-ajuste && git push
+  # conferir (pnpm dev com o .env.local, banco dev); estando certo:
+  git checkout main && git pull && git merge homolog && git push
+  ```
+
+  Também dá para levar a `homolog` para a `main` por um Pull Request no GitHub (`homolog` → `main`), como no PR #1.
+- Depois de ir para a `main`, as duas devem ficar no mesmo commit. Para conferir: `git fetch && git diff origin/main origin/homolog` (vazio = iguais). Se um merge pelo GitHub criar um commit só na `main`, leve-o para a `homolog` com `git push origin origin/main:homolog`.
+- A homolog ainda **não tem site próprio funcionando**: a Vercel gera um deploy de preview a cada push nela, mas os previews não têm variáveis de ambiente, então as páginas que usam o banco dão erro. Por enquanto a conferência é local. Para ter a homolog online: branch `homolog` no Neon e variáveis de *Preview* na Vercel só para a branch `homolog` (`DATABASE_URL`, `APP_URL`, `CRON_SECRET`, chaves VAPID; sem a `RESEND_API_KEY` de produção, para nenhum cliente real receber e-mail de teste).
+
 ## Produção (Vercel)
 
 - Projeto `shm` na Vercel, publicado em https://shm-eta.vercel.app (deploy pelo CLI: `vercel deploy --prod`).

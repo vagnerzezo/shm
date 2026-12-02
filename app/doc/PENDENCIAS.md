@@ -1,7 +1,7 @@
 # Pendências — Studio Heitor Macks (SHM)
 
 **Atualizado em:** 2026-12-01.
-**Estado atual:** site em produção em https://shm-eta.vercel.app (deploy automático a cada push na `main`), banco no projeto Neon `shm` com as migrações até a `0008`. Em 2026-11-27 o **redesign completo** (área do cliente + painel de admin e barbeiro, celular e computador) foi para a `main` e para a produção. Desenvolvimento no branch `dev` do Neon (ver "Banco do desenvolvimento" abaixo).
+**Estado atual:** site em produção em https://shm-eta.vercel.app (deploy automático a cada push na `main`; desde 2026-12-01 os ajustes passam antes pela branch `homolog`, ver "Branches" no `README.md`), banco no projeto Neon `shm` com as migrações até a `0008`. Em 2026-11-27 o **redesign completo** (área do cliente + painel de admin e barbeiro, celular e computador) foi para a `main` e para a produção. Desenvolvimento no branch `dev` do Neon (ver "Banco do desenvolvimento" abaixo).
 
 Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o produto.
 
@@ -10,6 +10,9 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 **Feito em 2026-12-01:**
 - Reserva de ponta a ponta no branch `dev` sem erro (detalhes em "Falta conferir", item 3, mais abaixo); os pontos achados foram corrigidos no branch `fix/pontos-do-teste-reserva` e publicados.
 - **Campos de e-mail não aceitam espaço** (pedido do dono, commit `3e559fb`, publicado e conferido em produção). Vale para todos os campos `type="email"` do site (login, cadastro, esqueci a senha, Meus dados, ficha e novo cliente, profissionais, perfil, estúdio, envio de teste dos templates) e para os que forem criados depois: `app/_components/email-no-spaces.tsx`, montado uma vez em `app/layout.tsx`, barra no `beforeinput` o espaço digitado e tira os espaços do que for colado ou vier do corretor. O servidor já fazia `trim()` no e-mail. Conferido no Chrome (computador e celular) e no site publicado. **Falta:** conferir no Safari do iPhone (o WebKit não está instalado na máquina).
+- **Branch `homolog` criada** a partir da `main` (pedido do dono): os ajustes vão primeiro para ela e depois para a `main`. Fluxo e comandos no `README.md`, seção "Branches: homolog → main". Por ora só no Git: sem banco nem variáveis na Vercel para ela (o dono pediu para não mexer na Vercel agora), então a conferência é local.
+- **Script de contas de teste** (`scripts/criar-contas-teste.ts`, commit `27ce1f3`): passou a usar só o `DATABASE_URL` do `.env.local` (branch `dev` do Neon) e para se ele não existir, em vez de cair no `.env` da produção; ganhou a conta de barbeiro `heitor@shm.test` (profissional Heitor). Conferido: sem `.env.local` ele para sem conectar; no `dev`, as 3 contas criadas com papel certo e senha batendo com `.data/contas-teste.txt` (senhas regeneradas nesse dia). Foi para a `main` pelo PR #1 (`homolog` → `main`, commit `980c178`); `main` e `homolog` ficaram iguais.
+- A `main` local seguia duas branches remotas (`main` e `feat/api-v1`) e recusava o push; agora segue só a `origin/main`.
 
 **Feito em 2026-11-19:**
 - 1.1 Admin real em produção (conta pessoal do dono); contas `@shm.test` apagadas da produção.
@@ -192,10 +195,12 @@ Detalhes na seção "Andamento" de `app/doc/plans/2026-11-11-api-v1.md`.
 
 - **Plano Hobby:** o cron do marketing roda 1 vez por dia (9h de Brasília). No Pro dá para voltar a cada 15 minutos (`vercel.json`).
 - **Node:** a Vercel usa 26.x, e a máquina local usa 22. Fixar a mesma versão se aparecer diferença.
-- **Deploys de preview** não têm variáveis de ambiente (de propósito, para não tocar no banco real); páginas que usam o banco dão erro neles.
+- **Deploys de preview** não têm variáveis de ambiente (de propósito, para não tocar no banco real); páginas que usam o banco dão erro neles. Isso inclui o preview da branch `homolog`.
+- **Homolog online (quando o dono quiser):** criar a branch `homolog` no Neon (cópia da produção, ou vazia) e as variáveis de *Preview* só para a branch `homolog` (`DATABASE_URL`, `APP_URL`, `CRON_SECRET`, chaves VAPID). Não usar a `RESEND_API_KEY` de produção lá: o banco copiado tem e-mails de clientes reais. O cron do marketing só roda em produção. O endereço fixo seria `shm-git-homolog-…vercel.app`, atrás do login da Vercel.
 
 ## 7. Limpeza local
 
 - Neon: a **produção é o projeto `shm`** (`long-lake-61916363`, São Paulo) e os testes ficam no **`shm-test`**. O antigo `shm-app` já não aparece na conta (conferido em 2026-11-19).
 - ~~Branches locais antigos já incorporados na `main`~~ **Apagados em 2026-11-26.**
+- Branch local `fix/zoom-campos` (2 commits fora da `main`): é a primeira versão do conserto do zoom nos campos, substituída pelo `cfdf6d3` (`fix/zoom-campos-celular`), que já está na `main`. Pode ser apagada.
 - Rodar o `pnpm dev` **sem `sudo`**.

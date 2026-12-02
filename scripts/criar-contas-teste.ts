@@ -1,5 +1,5 @@
-// Cria (ou recria a senha de) uma conta de cliente e uma de admin no banco
-// (Postgres do DATABASE_URL). As senhas são geradas aqui e gravadas em
+// Cria (ou recria a senha de) uma conta de cliente, uma de admin e uma de barbeiro no banco
+// de desenvolvimento (DATABASE_URL do .env.local; sem ele, o script para). As senhas são geradas aqui e gravadas em
 // .data/contas-teste.txt, que fica fora do git.
 //
 // Uso: npx tsx scripts/criar-contas-teste.ts
@@ -7,8 +7,17 @@
 import { randomBytes, randomUUID, scryptSync } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { parseEnv } from "node:util";
 
-process.loadEnvFile(".env");
+// Só no banco do desenvolvimento (DATABASE_URL do .env.local, branch "dev" do Neon). O .env é a
+// produção: sem o .env.local o script para, em vez de criar contas com senha conhecida lá.
+const local = fs.existsSync(".env.local") ? parseEnv(fs.readFileSync(".env.local", "utf8")) : {};
+if (!local.DATABASE_URL) {
+  console.error("Sem DATABASE_URL no .env.local: as contas de teste só vão para o banco de desenvolvimento.");
+  process.exit(1);
+}
+// Vale mesmo se o shell tiver outro DATABASE_URL exportado.
+process.env.DATABASE_URL = local.DATABASE_URL;
 
 const DIR = path.join(process.cwd(), ".data");
 const CREDENTIALS = path.join(DIR, "contas-teste.txt");
@@ -16,6 +25,7 @@ const CREDENTIALS = path.join(DIR, "contas-teste.txt");
 const accounts = [
   { name: "Cliente Teste", email: "cliente@shm.test", phone: "51900000001", role: undefined },
   { name: "Admin Teste", email: "admin@shm.test", phone: "51900000002", role: "admin" as const },
+  { name: "Heitor Teste", email: "heitor@shm.test", phone: "51900000003", role: "barbeiro" as const, professional: "Heitor" },
 ];
 
 // Mesmo formato de app/_lib/auth.ts: "salt:hash" com scrypt de 64 bytes.
@@ -33,7 +43,7 @@ async function main() {
       const passwordHash = hashPassword(password);
       const existing = db.users.find((u) => u.email === account.email);
       if (existing) {
-        Object.assign(existing, { passwordHash, role: account.role });
+        Object.assign(existing, { passwordHash, role: account.role, professional: account.professional });
       } else {
         db.users.push({
           id: randomUUID(),
@@ -43,9 +53,11 @@ async function main() {
           passwordHash,
           createdAt: new Date().toISOString(),
           ...(account.role && { role: account.role }),
+          ...(account.professional && { professional: account.professional }),
         });
       }
-      lines.push(`${account.role === "admin" ? "Admin  " : "Cliente"}  ${account.email}  ${password}`);
+      const label = account.role === "admin" ? "Admin   " : account.role === "barbeiro" ? "Barbeiro" : "Cliente ";
+      lines.push(`${label} ${account.email}  ${password}`);
     }
   });
 

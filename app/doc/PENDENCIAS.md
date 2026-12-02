@@ -1,11 +1,15 @@
 # Pendências — Studio Heitor Macks (SHM)
 
-**Atualizado em:** 2026-11-27.
+**Atualizado em:** 2026-12-01.
 **Estado atual:** site em produção em https://shm-eta.vercel.app (deploy automático a cada push na `main`), banco no projeto Neon `shm` com as migrações até a `0008`. Em 2026-11-27 o **redesign completo** (área do cliente + painel de admin e barbeiro, celular e computador) foi para a `main` e para a produção. Desenvolvimento no branch `dev` do Neon (ver "Banco do desenvolvimento" abaixo).
 
 Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o produto.
 
-## Onde paramos (2026-11-27)
+## Onde paramos (2026-12-01)
+
+**Feito em 2026-12-01:**
+- Reserva de ponta a ponta no branch `dev` sem erro (detalhes em "Falta conferir", item 3, mais abaixo); os pontos achados foram corrigidos no branch `fix/pontos-do-teste-reserva` e publicados.
+- **Campos de e-mail não aceitam espaço** (pedido do dono, commit `3e559fb`, publicado e conferido em produção). Vale para todos os campos `type="email"` do site (login, cadastro, esqueci a senha, Meus dados, ficha e novo cliente, profissionais, perfil, estúdio, envio de teste dos templates) e para os que forem criados depois: `app/_components/email-no-spaces.tsx`, montado uma vez em `app/layout.tsx`, barra no `beforeinput` o espaço digitado e tira os espaços do que for colado ou vier do corretor. O servidor já fazia `trim()` no e-mail. Conferido no Chrome (computador e celular) e no site publicado. **Falta:** conferir no Safari do iPhone (o WebKit não está instalado na máquina).
 
 **Feito em 2026-11-19:**
 - 1.1 Admin real em produção (conta pessoal do dono); contas `@shm.test` apagadas da produção.

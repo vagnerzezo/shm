@@ -13,6 +13,7 @@ import {
   safeNext,
 } from "./auth";
 import { toKeys, withItems } from "./booking";
+import { withNotice } from "./notices";
 import { clientIp } from "./client-ip";
 import { authenticate, registerCustomer, updateOwnProfile } from "./domain/account";
 import { bookForCustomer, cancelForCustomer } from "./domain/bookings";
@@ -113,7 +114,7 @@ export async function cancelReservation(formData: FormData) {
   after(() => sendBookingCancelledEmail(user.id, target, { byStudio: false }));
   // Recarrega a lista (senão a reserva cancelada continua na tela) e tira o
   // "Reserva confirmada!" que pode ter ficado no endereço.
-  redirect("/reservas");
+  redirect(withNotice("/reservas", "reserva-cancelada"));
 }
 
 export async function updateProfile(_prev: ProfileState, formData: FormData): Promise<ProfileState> {

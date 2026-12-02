@@ -45,6 +45,13 @@ describe("menu do barbeiro", () => {
     assert.equal(m.groups[0].title, null);
   });
 
+  test("tab bar diz só Agenda (cabe em 360 px); a sidebar diz Minha agenda", () => {
+    const m = staffMenu("barbeiro", { myAgenda: false, accountOnly: false });
+    assert.equal(m.tabs[0].label, "Agenda");
+    assert.equal(m.groups[0].links[0].label, "Minha agenda");
+    assert.deepEqual(hrefs(m.groups[0].links), hrefs(m.tabs));
+  });
+
   test("sem profissional: só Meus dados", () => {
     const m = staffMenu("barbeiro", { myAgenda: false, accountOnly: true });
     assert.deepEqual(hrefs(m.tabs), ["/conta"]);

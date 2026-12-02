@@ -40,10 +40,14 @@ export function staffMenu(
 ): StaffMenu {
   if (area === "barbeiro") {
     // Barbeiro ainda sem profissional: só Meus dados (as outras telas voltam para lá).
-    const links = accountOnly
-      ? [L.meusDados]
-      : [{ ...L.agenda, label: "Minha agenda" }, L.clientes, L.historico, L.chat, L.meusDados];
-    return { tabs: links, more: [], groups: [{ title: null, links }] };
+    if (accountOnly) return { tabs: [L.meusDados], more: [], groups: [{ title: null, links: [L.meusDados] }] };
+    const rest = [L.clientes, L.historico, L.chat, L.meusDados];
+    // Na tab bar do celular "Minha agenda" não cabe em 360 px com cinco abas: lá fica só "Agenda".
+    return {
+      tabs: [L.agenda, ...rest],
+      more: [],
+      groups: [{ title: null, links: [{ ...L.agenda, label: "Minha agenda" }, ...rest] }],
+    };
   }
 
   const mine = myAgenda ? [L.minhaAgenda] : [];

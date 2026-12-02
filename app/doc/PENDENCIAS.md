@@ -94,7 +94,12 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 - **Falta conferir, já com o site no ar** (se algo aparecer, corrigir num branch novo a partir da `main`):
   1. **No site publicado, logo depois do deploy:** abrir login, Início do admin, Agenda, Chat e a área do cliente no celular e no computador.
   2. **iPhone de verdade:** teclado no chat (cliente e painel), área segura embaixo, folhas de baixo (reserva, "Mais"), interruptores de Marketing/Configurações.
-  3. **Reserva de ponta a ponta no branch `dev`** (cliente com e-mail `delivered@resend.dev`): marcar, remarcar, cancelar; conferir agenda, sino e chat do admin.
+  3. ~~**Reserva de ponta a ponta no branch `dev`**~~ **Feito em 2026-12-01**, sem erro: cliente (celular) marcou, remarcou e cancelou; marcou de novo e o admin cancelou com motivo. E-mails de confirmação e cancelamento entregues (`delivered@resend.dev`); sino do admin e do barbeiro, Agenda dos dois e chat (mensagem "Remarquei…" e a de "cancelado pelo estúdio") certos. Banco `dev` limpo no fim e conferido tabela por tabela contra a cópia de antes. Observações do teste (não são defeitos, decidir com o dono):
+     - Remarcar não manda e-mail ao cliente (só avisa o estúdio pelo chat); o e-mail de confirmação antigo fica com o horário velho. Não existe template de remarcação.
+     - ~~Cancelar pelo cliente não mostra aviso na tela~~ **Corrigido (branch `fix/pontos-do-teste-reserva`):** mostra "Reserva cancelada.".
+     - ~~No sino, o aviso "marcou" de uma reserva remarcada depois leva ao dia antigo~~ **Corrigido:** o link segue o dia atual da reserva; se ela foi cancelada, abre só o dia.
+     - ~~Tab bar do barbeiro em 360 px corta "Minha agenda"~~ **Corrigido:** na tab bar fica "Agenda"; a sidebar do computador continua "Minha agenda".
+     - Testes de 26 a 29/11 mandaram e-mail para `cliente@shm.test` (bounce no Resend): antes de testar reserva, trocar o e-mail dele para `delivered@resend.dev` no `dev` e devolver no fim.
   4. Pontos menores deixados para depois: os da lista "Pontos menores da revisão" da área do cliente, acima.
 - **Telas que ficaram fora do redesign: feitas em 2026-11-30** (branch `feat/redesign-restantes`; o dono pediu para aplicar os padrões já aprovados, sem desenho novo). **Publicado em 30/11** (juntado na `main`, sem migração):
   - **Equipe e permissões** (pedido do dono): uma linha por pessoa com iniciais; papel num seletor Admin | Barbeiro que grava ao tocar; explicação dos papéis uma vez só no alto.

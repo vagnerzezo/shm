@@ -9,7 +9,7 @@ import { sendWelcomeEmail } from "../app/_lib/email-templates/send";
 import { markCancelled } from "../app/_lib/reservations";
 import { resetTestDb } from "../scripts/test-reset";
 import { PASSWORD, USERS } from "./fixtures";
-import { getBell, isForUser, markBellSeen, type Notification } from "../app/_lib/notifications";
+import { getBell, hrefOf, isForUser, markBellSeen, type Notification } from "../app/_lib/notifications";
 import { toCustomer } from "../app/_lib/roles";
 import { runMarketing } from "../app/_lib/marketing";
 
@@ -53,6 +53,22 @@ describe("quem recebe cada aviso", () => {
   test("cliente nunca recebe", () => {
     const cli = toCustomer({ ...base, id: "c", name: "C", email: "c@shm.test" });
     assert.equal(isForUser(n({ professional: "Heitor" }), cli), false);
+  });
+});
+
+describe("para onde o aviso leva", () => {
+  const marcou = n({ kind: "reserva_marcada", date: "2026-12-03", reservationId: "r1" });
+
+  test("sem a reserva atual: o dia e a reserva gravados no aviso", () => {
+    assert.equal(hrefOf(marcou), "/admin/agenda?visao=dia&data=2026-12-03&reserva=r1");
+  });
+
+  test("reserva remarcada depois: leva ao dia novo", () => {
+    assert.equal(hrefOf(marcou, { date: "2026-12-04" }), "/admin/agenda?visao=dia&data=2026-12-04&reserva=r1");
+  });
+
+  test("reserva cancelada depois: leva ao dia, sem abrir a reserva", () => {
+    assert.equal(hrefOf(marcou, { date: "2026-12-04", cancelledAt: "2026-12-01T20:50:00.000Z" }), "/admin/agenda?visao=dia&data=2026-12-04");
   });
 });
 

@@ -83,13 +83,19 @@ const MAX_ITEMS = 30;
 
 export type BellItem = { id: string; text: string; at: string; href: string; unseen: boolean };
 
-/** Para onde cada aviso leva. */
-export function hrefOf(n: Notification): string {
+/**
+ * Para onde cada aviso leva. `current` é a reserva como está agora: um "marcou" de
+ * uma reserva remarcada depois leva ao dia novo, e o de uma cancelada só ao dia (sem abrir a reserva).
+ */
+export function hrefOf(n: Notification, current?: { date: string; cancelledAt?: string | null }): string {
   switch (n.kind) {
     case "reserva_marcada":
     case "reserva_remarcada":
-    case "reserva_cancelada":
-      return n.date ? agendaHref("dia", n.date, n.kind === "reserva_cancelada" ? undefined : n.reservationId) : "/admin/agenda";
+    case "reserva_cancelada": {
+      const date = current?.date ?? n.date;
+      const open = n.kind !== "reserva_cancelada" && !current?.cancelledAt;
+      return date ? agendaHref("dia", date, open ? n.reservationId : undefined) : "/admin/agenda";
+    }
     case "dia_fechado":
       return n.date ? agendaHref("dia", n.date) : "/admin/agenda";
     case "falha_marketing":
@@ -116,8 +122,12 @@ export async function getBell(user: Customer, preloaded?: Db): Promise<{ unseen:
   const seen = seenAt && seenAt > since ? seenAt : since;
   const items: Omit<BellItem, "unseen">[] = [];
 
+  const reservations = new Map(db.reservations.map((r) => [r.id, r]));
   for (const n of db.notifications) {
-    if (n.at > since && isForUser(n, user)) items.push({ id: n.id, text: n.text, at: n.at, href: hrefOf(n) });
+    if (n.at > since && isForUser(n, user)) {
+      const current = n.reservationId ? reservations.get(n.reservationId) : undefined;
+      items.push({ id: n.id, text: n.text, at: n.at, href: hrefOf(n, current) });
+    }
   }
 
   const allowed = scope.all ? null : new Set(customersFrom(db, scope, "ficha").map((c) => c.id));

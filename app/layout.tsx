@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { displayFont } from "./_components/client/ui";
+import { EmailNoSpaces } from "./_components/email-no-spaces";
 import { InstallPromptCatcher } from "./_components/install-banner";
 import "./globals.css";
 
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         {children}
         <InstallPromptCatcher />
+        <EmailNoSpaces />
       </body>
     </html>
   );

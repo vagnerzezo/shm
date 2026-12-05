@@ -7,7 +7,7 @@ import { pushCardState, type PushCardState } from "@/app/_lib/push/card-state";
 import { ensureSubscription } from "@/app/_lib/push/ensure-subscription";
 import { card, FormError, primaryButton, secondaryButton } from "./ui";
 
-// Cartão "Avisos no celular" (Meus dados do barbeiro e Perfil do admin).
+// Cartão "Avisos no celular" (Meus dados do cliente e do barbeiro, Perfil do admin).
 
 function urlBase64ToUint8Array(base64: string) {
   const padding = "=".repeat((4 - (base64.length % 4)) % 4);
@@ -22,7 +22,7 @@ async function registration() {
 }
 
 /** Lê o navegador e o servidor e diz em que situação o cartão está. */
-async function readState(publicKey: string | null): Promise<PushCardState> {
+export async function readState(publicKey: string | null): Promise<PushCardState> {
   const nav = navigator as Navigator & { standalone?: boolean };
   const env = {
     enabled: Boolean(publicKey),
@@ -42,7 +42,12 @@ async function readState(publicKey: string | null): Promise<PushCardState> {
   return pushCardState(env);
 }
 
-export function PushCard({ publicKey }: { publicKey: string | null }) {
+const INTRO = {
+  equipe: "Receba na hora as mensagens dos clientes e as marcações, remarcações e cancelamentos da sua agenda.",
+  cliente: "Receba as respostas do estúdio e o lembrete do seu horário.",
+};
+
+export function PushCard({ publicKey, audience }: { publicKey: string | null; audience: "equipe" | "cliente" }) {
   const [state, setState] = useState<PushCardState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -104,9 +109,7 @@ export function PushCard({ publicKey }: { publicKey: string | null }) {
       <h2 id="push-card-title" className="text-base font-semibold text-black">
         Avisos no celular
       </h2>
-      <p className="mt-1 text-sm text-black/70">
-        Receba na hora as marcações, remarcações e cancelamentos da sua agenda.
-      </p>
+      <p className="mt-1 text-sm text-black/70">{INTRO[audience]}</p>
 
       <div className="mt-4 text-sm text-black/80" aria-live="polite">
         {state === null && <p className="text-black/60">Verificando…</p>}

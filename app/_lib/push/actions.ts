@@ -4,13 +4,13 @@ import { currentToken, getCurrentUser } from "../auth";
 import { isPushEndpoint, pushEnabled } from "./dispatch";
 import { deletePushSubscription, hasPushSubscription, savePushSubscription, type PushKeys } from "./subscriptions";
 
-// Ligar e desligar os avisos no celular deste aparelho. Só equipe (barbeiro e
-// admin); o cliente não recebe avisos no celular.
+// Ligar e desligar os avisos no celular deste aparelho. Equipe (agenda e chat)
+// e cliente (respostas do estúdio e lembrete do horário).
 
-async function staff() {
+async function signedIn() {
   const user = await getCurrentUser();
   const token = await currentToken();
-  if (!user || !token || user.role === "cliente") return null;
+  if (!user || !token) return null;
   return { user, token };
 }
 
@@ -22,8 +22,8 @@ function isPushKeys(v: unknown): v is PushKeys {
 }
 
 export async function subscribePush(sub: unknown): Promise<{ ok: true } | { error: string }> {
-  const me = await staff();
-  if (!me) return { error: "Só a equipe do estúdio recebe avisos no celular." };
+  const me = await signedIn();
+  if (!me) return { error: "Sua sessão expirou. Entre de novo para ligar os avisos." };
   if (!pushEnabled()) return { error: "Os avisos no celular ainda não estão disponíveis." };
   if (!isPushKeys(sub)) return { error: "Não foi possível ligar os avisos neste aparelho." };
   await savePushSubscription(me.token, me.user.id, {
@@ -34,13 +34,13 @@ export async function subscribePush(sub: unknown): Promise<{ ok: true } | { erro
 }
 
 export async function unsubscribePush(endpoint: unknown): Promise<void> {
-  const me = await staff();
+  const me = await signedIn();
   if (!me || typeof endpoint !== "string") return;
   await deletePushSubscription(endpoint, me.user.id);
 }
 
 export async function pushSubscriptionStatus(endpoint: unknown): Promise<boolean> {
-  const me = await staff();
+  const me = await signedIn();
   if (!me || typeof endpoint !== "string") return false;
   return hasPushSubscription(me.token, endpoint);
 }

@@ -6,6 +6,7 @@ import { sessions } from "../app/_lib/db-schema";
 import { deleteCustomerByAdmin } from "../app/_lib/domain/account";
 import { hrefOf, type Notification } from "../app/_lib/notifications";
 import { firstName, isPushEndpoint, preview, pushMessagesFor, pushSendOptions, sendToUsers, setPushSender, waitForPush, type PushSender } from "../app/_lib/push/dispatch";
+import { showPushHint } from "../app/_lib/push/card-state";
 import { ensureSubscription } from "../app/_lib/push/ensure-subscription";
 import { addDays, nowInStudio } from "../app/_lib/availability";
 import { readDb } from "../app/_lib/db";
@@ -339,5 +340,13 @@ describe("textos curtos do aviso", () => {
   test("firstName", () => {
     assert.equal(firstName("Cliente Teste"), "Cliente");
     assert.equal(firstName("Ana"), "Ana");
+  });
+});
+
+describe("linha 'Ative os avisos' em Mensagens", () => {
+  test("aparece só quando dá para ativar e ainda não está ligado", () => {
+    assert.equal(showPushHint("desligado"), true);
+    assert.equal(showPushHint("instalar-ios"), true);
+    for (const s of ["ligado", "bloqueado", "sem-suporte", "indisponivel"] as const) assert.equal(showPushHint(s), false);
   });
 });

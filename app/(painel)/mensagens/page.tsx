@@ -6,10 +6,12 @@ import { AutoRefresh } from "@/app/_components/auto-refresh";
 import { ChatPanel } from "@/app/_components/chat-panel";
 import { clientCard, clientSecondary, ClientTitle } from "@/app/_components/client/ui";
 import { UserIcon } from "@/app/_components/icons";
+import { PushHint } from "@/app/_components/push-hint";
 import { markCustomerReadAction, sendCustomerMessage } from "@/app/_lib/actions";
 import { keepBarberOut, requireUser } from "@/app/_lib/auth";
 import { formatShortMonth, formatWeekday, nowInStudio } from "@/app/_lib/availability";
 import { getMessages } from "@/app/_lib/chat";
+import { pushEnabled } from "@/app/_lib/push/dispatch";
 import { getReservations, isPast } from "@/app/_lib/reservations";
 import { getStudio } from "@/app/_lib/studio";
 import { cn } from "@/lib/utils";
@@ -57,7 +59,10 @@ export default async function MensagensPage() {
               </span>
               <div className="min-w-0 flex-1">
                 <h2 className="truncate text-base font-bold">{studio.name}</h2>
-                <p className="truncate text-xs text-[#5c5c5a] lg:text-[13px]">Respondemos assim que possível</p>
+                <PushHint
+                  publicKey={pushEnabled() ? process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY! : null}
+                  fallback="Respondemos assim que possível"
+                />
               </div>
               <Link href="/conta" aria-label="Meus dados" className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-black/5 lg:hidden">
                 <UserIcon className="size-[22px]" />

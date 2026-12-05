@@ -38,9 +38,10 @@ export default async function ContaPage() {
           {...(customer.role === "barbeiro" && { returnHref: "/barbeiro", returnLabel: "Minha agenda", phoneOptional: true })}
         />
         <div className="mt-5 flex max-w-xl flex-col gap-5">
-          {customer.role === "barbeiro" && (
-            <PushCard publicKey={pushEnabled() ? process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY! : null} />
-          )}
+          <PushCard
+            publicKey={pushEnabled() ? process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY! : null}
+            audience={customer.role === "cliente" ? "cliente" : "equipe"}
+          />
           <PasswordForm />
           {customer.role === "cliente" && <DeleteAccountForm />}
         </div>

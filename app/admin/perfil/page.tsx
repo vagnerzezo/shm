@@ -24,7 +24,7 @@ export default async function AdminProfilePage() {
       <div className={`mt-7 ${scrollArea}`}>
         <div className="flex max-w-2xl flex-col gap-5 pb-1">
           <AdminProfileForm name={admin.name} phone={formatPhone(admin.phone)} email={admin.email} />
-          <PushCard publicKey={pushEnabled() ? process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY! : null} />
+          <PushCard publicKey={pushEnabled() ? process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY! : null} audience="equipe" />
           <PasswordForm />
         </div>
       </div>

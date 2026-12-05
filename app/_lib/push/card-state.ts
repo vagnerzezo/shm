@@ -25,3 +25,8 @@ export function pushCardState(env: PushCardEnv): PushCardState {
   if (env.subscribed) return "ligado";
   return "desligado";
 }
+
+/** A linha "Ative os avisos" em Mensagens (cliente): só quando dá para ativar e ainda não está ligado. */
+export function showPushHint(state: PushCardState): boolean {
+  return state === "desligado" || state === "instalar-ios";
+}

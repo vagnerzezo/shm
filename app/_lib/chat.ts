@@ -2,6 +2,7 @@ import type { Scope } from "./access";
 import { roleOf } from "./auth";
 import { customersFrom, getCustomers } from "./customers";
 import { readDb, schedulePush, updateDb, type ChatMessage, type Db, type User } from "./db";
+import { chatPushMessages } from "./push/chat-recipients";
 
 export type Conversation = {
   customer: { id: string; name: string; phone: string; email: string };
@@ -79,12 +80,15 @@ export async function addMessage(
       ...(from !== "cliente" && authorId && { authorId }),
     };
     db.messages.push(message);
-    return { ...message };
+    // Quem avisar no celular, decidido com o banco já carregado aqui (sem ler tudo de novo por mensagem).
+    return { message: { ...message }, pushes: chatPushMessages(db, message) };
   });
-  // Aviso no celular de quem recebe. A mensagem automática da remarcação não
-  // passa por aqui (é gravada em rescheduleForCustomer), e já tem o aviso de reserva.
-  if (saved) schedulePush(() => import("./push/chat").then((m) => m.sendChatPush(saved)));
-  return saved;
+  if (!saved) return null;
+  // Envio depois da resposta. A mensagem automática da remarcação não passa por
+  // aqui (é gravada em rescheduleForCustomer), e já tem o aviso de reserva.
+  const { pushes } = saved;
+  if (pushes.length) schedulePush(() => import("./push/dispatch").then((m) => m.sendToUsers(pushes)));
+  return saved.message;
 }
 
 /** Total de mensagens de clientes ainda não lidas pela equipe (barbeiro: só dos clientes dele). */

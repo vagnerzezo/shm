@@ -1,9 +1,10 @@
 import { canOpen, scopeOf } from "../access";
 import { chatHref } from "../../admin/chat/href";
 import { customersFrom } from "../customers";
-import { readDb, type ChatMessage, type Db } from "../db";
+import type { ChatMessage, Db } from "../db";
 import { toCustomer } from "../roles";
-import { firstName, preview, sendToUsers, type PushMessage } from "./dispatch";
+import { firstName, preview } from "./text";
+import type { PushMessage } from "./dispatch";
 
 // Aviso no celular quando chega mensagem no chat. Cliente escreveu: a equipe que
 // vê esse cliente no chat. Estúdio escreveu: o cliente. Quem escreveu não recebe.
@@ -35,8 +36,4 @@ export function chatPushMessages(db: Db, message: ChatMessage): PushMessage[] {
     .filter((u) => canOpen(u, "chat"))
     .filter((u) => u.role === "admin" || customersFrom(db, scopeOf(u), "ficha").some((c) => c.id === customer.id))
     .map((u) => ({ userId: u.id, payload }));
-}
-
-export async function sendChatPush(message: ChatMessage): Promise<void> {
-  await sendToUsers(chatPushMessages(await readDb(), message));
 }

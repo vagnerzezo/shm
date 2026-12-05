@@ -3,6 +3,7 @@ import { orm, pendingPush, type Notification } from "../db";
 import { users as usersTable } from "../db-schema";
 import { hrefOf, isForUser } from "../notifications";
 import { toCustomer, type Customer } from "../roles";
+export { firstName, preview } from "./text";
 import { activePushSubscriptions, deletePushSubscription, type PushKeys } from "./subscriptions";
 
 // Avisos no celular: depois que o updateDb grava, ele agenda (after) o envio
@@ -122,17 +123,6 @@ export async function sendToUsers(messages: PushMessage[]): Promise<void> {
       }),
   );
   await Promise.allSettled(jobs);
-}
-
-/** Primeiro nome, para o título do aviso. */
-export function firstName(name: string): string {
-  return name.trim().split(/\s+/)[0] ?? "";
-}
-
-/** Começo do texto para o corpo do aviso (a tela bloqueada não precisa da mensagem inteira). */
-export function preview(text: string, max = 120): string {
-  const t = text.trim();
-  return t.length > max ? `${t.slice(0, max)}…` : t;
 }
 
 /** Testes: espera os envios agendados terminarem. */

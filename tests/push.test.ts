@@ -5,7 +5,7 @@ import { orm } from "../app/_lib/db";
 import { sessions } from "../app/_lib/db-schema";
 import { deleteCustomerByAdmin } from "../app/_lib/domain/account";
 import { hrefOf, type Notification } from "../app/_lib/notifications";
-import { isPushEndpoint, pushMessagesFor, pushSendOptions, setPushSender, waitForPush, type PushSender } from "../app/_lib/push/dispatch";
+import { firstName, isPushEndpoint, preview, pushMessagesFor, pushSendOptions, sendToUsers, setPushSender, waitForPush, type PushSender } from "../app/_lib/push/dispatch";
 import { ensureSubscription } from "../app/_lib/push/ensure-subscription";
 import { addDays, nowInStudio } from "../app/_lib/availability";
 import { readDb } from "../app/_lib/db";
@@ -277,5 +277,67 @@ describe("pontos menores", () => {
       "https://push.apple.com.evil.example/x",
       "nada",
     ]) assert.equal(isPushEndpoint(bad), false, bad);
+  });
+});
+
+describe("sendToUsers", () => {
+  const keys = { NEXT_PUBLIC_VAPID_PUBLIC_KEY: "pub", VAPID_PRIVATE_KEY: "priv", VAPID_SUBJECT: "mailto:teste@shm.test" };
+  const payload = { title: "T", body: "B", url: "/", tag: "x" };
+  let calls: { endpoint: string; payload: string }[] = [];
+  let status: number | null = null;
+  const subscribe = async (userId: string, n: number) => {
+    const { token } = await createSessionToken(userId);
+    await savePushSubscription(token, userId, sub(n));
+  };
+
+  beforeEach(async () => {
+    await resetTestDb();
+    Object.assign(process.env, keys);
+    calls = [];
+    status = null;
+    setPushSender(async (s, p) => {
+      calls.push({ endpoint: s.endpoint, payload: p });
+      if (status) throw Object.assign(new Error("Gone"), { statusCode: status });
+      return { statusCode: 201 };
+    });
+  });
+  afterEach(() => setPushSender(null));
+
+  test("envia para todos os aparelhos só de quem foi pedido", async () => {
+    await subscribe(heitor, 1);
+    await subscribe(heitor, 2);
+    await subscribe(cliente, 3);
+    await sendToUsers([{ userId: heitor, payload }]);
+    assert.deepEqual(calls.map((c) => c.endpoint).sort(), [sub(1).endpoint, sub(2).endpoint]);
+    assert.ok(calls.every((c) => c.payload === JSON.stringify(payload)));
+  });
+
+  test("410 apaga a inscrição", async () => {
+    await subscribe(heitor, 1);
+    status = 410;
+    await sendToUsers([{ userId: heitor, payload }]);
+    assert.equal((await activePushSubscriptions([heitor])).length, 0);
+  });
+
+  test("sem chaves não envia", async () => {
+    await subscribe(heitor, 1);
+    delete process.env.VAPID_PRIVATE_KEY;
+    await sendToUsers([{ userId: heitor, payload }]);
+    assert.equal(calls.length, 0);
+  });
+});
+
+describe("textos curtos do aviso", () => {
+  test("preview corta em 120 com reticências", () => {
+    const p = preview("a".repeat(130));
+    assert.equal(p.length, 121);
+    assert.ok(p.endsWith("…"));
+    assert.equal(preview("oi"), "oi");
+    assert.equal(preview("  oi  "), "oi");
+  });
+
+  test("firstName", () => {
+    assert.equal(firstName("Cliente Teste"), "Cliente");
+    assert.equal(firstName("Ana"), "Ana");
   });
 });

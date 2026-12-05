@@ -100,8 +100,12 @@ export async function sendPush(notices: Notification[]): Promise<void> {
     ...toCustomer({ ...u, role: (u.role ?? undefined) as Customer["role"] | undefined, consent: undefined, professional: u.professional ?? undefined }),
     disabledAt: u.disabledAt ? u.disabledAt.toISOString() : undefined,
   }));
-  const messages = pushMessagesFor(notices, users);
-  if (messages.length === 0) return;
+  await sendToUsers(pushMessagesFor(notices, users));
+}
+
+/** Envia cada mensagem a todos os aparelhos ativos da pessoa. Sem chaves, não faz nada; 404/410 apaga a inscrição. */
+export async function sendToUsers(messages: PushMessage[]): Promise<void> {
+  if (!pushEnabled() || messages.length === 0) return;
   const subs = await activePushSubscriptions([...new Set(messages.map((m) => m.userId))]);
   const jobs = messages.flatMap((m) =>
     subs
@@ -118,6 +122,17 @@ export async function sendPush(notices: Notification[]): Promise<void> {
       }),
   );
   await Promise.allSettled(jobs);
+}
+
+/** Primeiro nome, para o título do aviso. */
+export function firstName(name: string): string {
+  return name.trim().split(/\s+/)[0] ?? "";
+}
+
+/** Começo do texto para o corpo do aviso (a tela bloqueada não precisa da mensagem inteira). */
+export function preview(text: string, max = 120): string {
+  const t = text.trim();
+  return t.length > max ? `${t.slice(0, max)}…` : t;
 }
 
 /** Testes: espera os envios agendados terminarem. */

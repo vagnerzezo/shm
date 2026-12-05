@@ -72,6 +72,7 @@ export const settingsSections = [
   { id: "profissionais", label: "Profissionais" },
   { id: "equipe", label: "Equipe e permissões" },
   { id: "estudio", label: "Dados do estúdio" },
+  { id: "lembrete", label: "Lembrete ao cliente" },
   { id: "emails", label: "E-mails do sistema" },
 ] as const;
 

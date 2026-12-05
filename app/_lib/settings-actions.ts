@@ -13,6 +13,7 @@ import { emailProviderReady, sendEmail } from "./email";
 import { messageOf } from "./errors";
 import { buildSample, isEmailKind } from "./email-templates/preview";
 import { EMAIL_TEXT_SPEC, validateEmailTexts, type EmailTextField } from "./email-templates/texts";
+import { parseReminderForm } from "./reminders";
 import { getStudio } from "./studio";
 
 export type SettingsState = { error: string | null; saved: boolean };
@@ -144,6 +145,18 @@ export async function saveStudio(_prev: SettingsState, formData: FormData): Prom
 
   await updateDb((db) => {
     db.studio = { name, address, phone, email: email || undefined, social };
+  });
+  refresh();
+  return { error: null, saved: true };
+}
+
+/** Configurações → Lembrete ao cliente: liga/desliga e a antecedência. */
+export async function saveReminder(_prev: SettingsState, formData: FormData): Promise<SettingsState> {
+  await assertAdmin();
+  const reminder = parseReminderForm(formData);
+  if ("error" in reminder) return { error: reminder.error, saved: false };
+  await updateDb((db) => {
+    db.reminder = reminder;
   });
   refresh();
   return { error: null, saved: true };

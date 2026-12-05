@@ -13,6 +13,7 @@ import { card as cardBase, dangerLink, linkButton, PageTitle, secondaryButton } 
 import { getCatalog } from "@/app/_lib/catalog";
 import { colorDot } from "@/app/_lib/agenda";
 import { readDb } from "@/app/_lib/db";
+import { reminderSettingsOf } from "@/app/_lib/reminders";
 import { shortDate as formatShortDate } from "@/app/_lib/format";
 import { deleteClosure } from "@/app/_lib/settings-actions";
 import { getTeam } from "@/app/_lib/domain/team";
@@ -20,6 +21,7 @@ import { getStudio } from "@/app/_lib/studio";
 import { cn } from "@/lib/utils";
 import { ClosureForm } from "./closure-form";
 import { ProfessionalsCard } from "./professionals-card";
+import { ReminderForm } from "./reminder-form";
 import { ScheduleForm } from "./schedule-form";
 import { SectionNav } from "./section-nav";
 import { StudioForm } from "./studio-form";
@@ -154,6 +156,15 @@ export default async function ConfiguracoesPage(props: PageProps<"/admin/configu
               <h2 className="text-lg font-bold">Dados do estúdio</h2>
               <p className={cn("mt-1 mb-4 text-sm", muted)}>Aparecem no menu lateral e nos e-mails enviados aos clientes.</p>
               <StudioForm studio={await getStudio()} />
+            </section>
+          )}
+          {section === "lembrete" && (
+            <section className={card}>
+              <h2 className="text-lg font-bold">Lembrete ao cliente</h2>
+              <p className={cn("mt-1 mb-4 text-sm", muted)}>
+                Vai para os clientes que ativaram os avisos no celular. Pode chegar até 30 minutos antes do escolhido.
+              </p>
+              <ReminderForm settings={reminderSettingsOf(await readDb())} />
             </section>
           )}
           {section === "emails" && (

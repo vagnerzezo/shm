@@ -86,7 +86,7 @@ Trocar depois para B, C ou para o plano Pro (rodar a cada minuto) não muda a pa
   - **Marca `reminderSentAt` na mesma gravação** que decide enviar, numa `updateDb` com a trava que já existe. Duas rodadas sobrepostas não enviam duas vezes. O envio acontece depois da gravação; se falhar, não repete (uma rodada perdida vale mais que um lembrete duplicado).
   - **Marca também** quem não tem aparelho inscrito, para não reprocessar a cada rodada.
   - Cliente desativado: não envia.
-- **Texto [escolha minha]:** título "Lembrete do seu horário"; corpo "{Serviço} com {Profissional} hoje às 13:00." ("amanhã às" quando for outro dia). Fica de fora o "daqui a 1 hora", porque a hora de chegada varia. `tag: lembrete-{reservaId}`. Tocar abre a área do cliente, na reserva.
+- **Texto [escolha minha]:** título "Lembrete do seu horário"; corpo "{Serviço} com {Profissional} hoje às 13:00." ("amanhã às" quando for outro dia). Fica de fora o "daqui a 1 hora", porque a hora de chegada varia. `tag: lembrete-{reservaId}`. Tocar abre a lista de reservas do cliente (`/reservas`; não existe página de uma reserva só).
 - **Proteção:** a verificação usa uma **função privada** do Vercel Schedules (sem endereço público). Se o Next.js não permitir apontar a função da rota (veja 8), usa uma rota pública com `CRON_SECRET`, igual a `app/api/marketing/executar/route.ts`.
 - Sem chaves VAPID ou com o lembrete desligado, a rodada não faz nada.
 

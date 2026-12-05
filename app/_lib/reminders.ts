@@ -67,7 +67,7 @@ export async function runReminders(now = new Date()): Promise<{ sent: number }> 
         payload: {
           title: "Lembrete do seu horário",
           body: reminderText(service?.name ?? "Seu horário", professional, r, now),
-          url: `/reservas/${r.id}`,
+          url: "/reservas",
           tag: `lembrete-${r.id}`,
         },
       };

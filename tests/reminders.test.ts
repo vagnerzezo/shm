@@ -74,7 +74,7 @@ describe("lembrete: quem está na hora", () => {
     assert.equal(sent.length, 1);
     assert.equal(sent[0].payload.title, "Lembrete do seu horário");
     assert.equal(sent[0].payload.tag, "lembrete-r1");
-    assert.equal(sent[0].payload.url, "/reservas/r1");
+    assert.equal(sent[0].payload.url, "/reservas");
     assert.ok((await readDb()).reservations[0].reminderSentAt);
   });
 

@@ -82,6 +82,7 @@ export const reservations = pgTable(
     cancelledAt: ts(),
     cancelledBy: text(),
     cancelReason: text(),
+    reminderSentAt: ts(),
   },
   (t) => [index().on(t.date), index().on(t.userId)],
 );

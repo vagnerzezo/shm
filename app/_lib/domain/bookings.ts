@@ -154,6 +154,8 @@ export async function rescheduleForCustomer(userId: string, id: string, date: un
     }
     const before: StoredReservation = { ...r };
     Object.assign(r, { date, time, professional: keepOrPick(r.professional, service, date, time, busy, rules) });
+    // Horário novo: o lembrete vale de novo.
+    delete r.reminderSentAt;
     db.messages.push({
       id: crypto.randomUUID(),
       customerId: userId,
@@ -301,6 +303,7 @@ export async function rescheduleByAdmin(
     const { professional } = adminSlot(db, r.serviceId, date, time, { ignoreId: id, current: r.professional, only });
     const before: StoredReservation = { ...r };
     Object.assign(r, { date, time, professional });
+    delete r.reminderSentAt;
     pushReservationNotice(db, "reserva_remarcada", r, actorId, {
       previousProfessional: professionalOf(before, findService(catalogOf(db).services, r.serviceId)),
     });

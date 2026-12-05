@@ -5,6 +5,10 @@ import type { PgTable } from "drizzle-orm/pg-core";
 import { Pool } from "pg";
 import { DEFAULT_SCHEDULE } from "./availability";
 import type { SystemEmailTexts } from "./email-templates/texts";
+
+/** Antecedências do lembrete, em minutos. */
+export const REMINDER_OPTIONS = [30, 60, 120, 180, 1440] as const;
+export type ReminderSettings = { enabled: boolean; minutesBefore: (typeof REMINDER_OPTIONS)[number] };
 import * as t from "./db-schema";
 
 // Tipos do banco e acesso ao Postgres. Tabelas em `db-schema.ts`.
@@ -167,6 +171,8 @@ export type StoredReservation = {
   cancelledBy?: Role;
   /** Motivo informado pelo estúdio. */
   cancelReason?: string;
+  /** Quando o lembrete do horário foi enviado ao cliente. Remarcar apaga. */
+  reminderSentAt?: string;
 };
 
 export type StoredService = {
@@ -252,6 +258,8 @@ export type Db = {
   studio?: StudioInfo;
   /** Textos dos e-mails do sistema que o admin mudou (o resto usa o original). */
   systemEmails?: SystemEmailTexts;
+  /** Lembrete do horário ao cliente (Configurações). Ausente: desligado. */
+  reminder?: ReminderSettings;
   passwordResets?: PasswordReset[];
 };
 
@@ -299,7 +307,7 @@ const LISTS: { field: ListField; table: PgTable; key: string; nulls?: string[] }
   { field: "notifications", table: t.notifications, key: "id" },
 ];
 
-const SETTINGS = ["schedule", "marketing", "studio", "systemEmails"] as const;
+const SETTINGS = ["schedule", "marketing", "studio", "systemEmails", "reminder"] as const;
 
 const snake = (name: string) => name.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 const quote = (name: string) => `"${name.replace(/"/g, '""')}"`;
@@ -367,6 +375,7 @@ async function load(runner: Pick<Tx, "execute"> = orm): Promise<Db> {
     marketing: settings.marketing ?? DEFAULT_MARKETING,
     studio: settings.studio,
     systemEmails: settings.systemEmails,
+    reminder: settings.reminder,
   };
 }
 

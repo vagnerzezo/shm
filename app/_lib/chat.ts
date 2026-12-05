@@ -1,7 +1,7 @@
 import type { Scope } from "./access";
 import { roleOf } from "./auth";
 import { customersFrom, getCustomers } from "./customers";
-import { readDb, updateDb, type ChatMessage, type Db, type User } from "./db";
+import { readDb, schedulePush, updateDb, type ChatMessage, type Db, type User } from "./db";
 
 export type Conversation = {
   customer: { id: string; name: string; phone: string; email: string };
@@ -62,13 +62,13 @@ export async function getMessages(customerId: string): Promise<ShownMessage[]> {
  * Devolve a mensagem gravada, ou `null` se o cliente não existe. `authorId`:
  * quem da equipe escreveu (ignorado em mensagem do cliente).
  */
-export function addMessage(
+export async function addMessage(
   customerId: string,
   from: ChatMessage["from"],
   text: string,
   authorId?: string,
 ): Promise<ChatMessage | null> {
-  return updateDb((db) => {
+  const saved = await updateDb((db) => {
     if (!db.users.some((u) => u.id === customerId)) return null;
     const message: ChatMessage = {
       id: crypto.randomUUID(),
@@ -81,6 +81,10 @@ export function addMessage(
     db.messages.push(message);
     return { ...message };
   });
+  // Aviso no celular de quem recebe. A mensagem automática da remarcação não
+  // passa por aqui (é gravada em rescheduleForCustomer), e já tem o aviso de reserva.
+  if (saved) schedulePush(() => import("./push/chat").then((m) => m.sendChatPush(saved)));
+  return saved;
 }
 
 /** Total de mensagens de clientes ainda não lidas pela equipe (barbeiro: só dos clientes dele). */

@@ -423,27 +423,26 @@ export async function updateDb<T>(change: (db: Db) => T): Promise<T> {
     created = db.notifications.filter((n) => !old.has(n.id));
     return result;
   });
-  // Avisos novos vão também para o celular. O envio é agendado aqui mesmo,
-  // na hora (after: roda depois da resposta). Import dinâmico: push/dispatch
+  // Avisos novos vão também para o celular. Import dinâmico: push/dispatch
   // usa notifications.ts, que usa este arquivo.
   if (created.length) {
     const notices = created;
-    const run = () =>
-      import("./push/dispatch")
-        .then((m) => m.sendPush(notices))
-        .catch((e) => console.error("Falha ao enviar avisos ao celular:", e));
-    try {
-      after(run);
-    } catch {
-      // Fora de uma requisição (scripts, testes): roda na hora.
-      const p = run();
-      pushQueue = Promise.all([pushQueue, p]);
-    }
+    schedulePush(() => import("./push/dispatch").then((m) => m.sendPush(notices)));
   }
   return result;
 }
 
 let pushQueue: Promise<unknown> = Promise.resolve();
+
+/** Agenda um envio ao celular para depois da resposta (after). Fora de uma requisição (scripts, testes), roda na hora. Erros só vão para o log. */
+export function schedulePush(send: () => Promise<unknown>): void {
+  const run = () => send().catch((e) => console.error("Falha ao enviar avisos ao celular:", e));
+  try {
+    after(run);
+  } catch {
+    pushQueue = Promise.all([pushQueue, run()]);
+  }
+}
 /** Testes: espera os avisos ao celular que rodaram fora de uma requisição. */
 export async function pendingPush(): Promise<void> {
   await pushQueue;

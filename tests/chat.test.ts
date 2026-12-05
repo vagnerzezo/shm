@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
-import { beforeEach, describe, test } from "node:test";
+import { afterEach, beforeEach, describe, test } from "node:test";
 import { canOpen, type Scope } from "../app/_lib/access";
 import { addDays, nowInStudio } from "../app/_lib/availability";
 import { addMessage, authorNameOf, getConversations } from "../app/_lib/chat";
 import { toCustomer } from "../app/_lib/roles";
 import { readDb, updateDb } from "../app/_lib/db";
+import { rescheduleForCustomer } from "../app/_lib/domain/bookings";
+import { setPushSender, waitForPush } from "../app/_lib/push/dispatch";
+import { savePushSubscription } from "../app/_lib/push/subscriptions";
+import { createSessionToken } from "../app/_lib/sessions";
 import { resetTestDb } from "../scripts/test-reset";
 import { USERS } from "./fixtures";
 
@@ -51,5 +55,75 @@ describe("chat do barbeiro", () => {
     assert.deepEqual((await getConversations(heitor)).map((c) => c.customer.id), [USERS.cliente.id]);
     // Sem escopo (admin): todos os clientes, com ou sem mensagem.
     assert.equal((await getConversations()).length, 3);
+  });
+});
+
+describe("aviso do chat no celular", () => {
+  const keys = { NEXT_PUBLIC_VAPID_PUBLIC_KEY: "pub", VAPID_PRIVATE_KEY: "priv", VAPID_SUBJECT: "mailto:teste@shm.test" };
+  const endpointOf = (userId: string) => `https://push.example.test/sub/${userId}`;
+  let sent: { userId: string; title: string; body: string; url: string; tag: string }[] = [];
+  const day = addDays(nowInStudio().date, 3);
+
+  beforeEach(async () => {
+    await resetTestDb();
+    Object.assign(process.env, keys);
+    sent = [];
+    setPushSender(async (s, p) => {
+      sent.push({ userId: s.endpoint.split("/").pop()!, ...JSON.parse(p) });
+      return { statusCode: 201 };
+    });
+    for (const u of [USERS.admin, USERS.heitor, USERS.jimmy, USERS.cliente]) {
+      const { token } = await createSessionToken(u.id);
+      await savePushSubscription(token, u.id, { endpoint: endpointOf(u.id), keys: { p256dh: "p", auth: "a" } });
+    }
+    await updateDb((db) => {
+      db.reservations.push({ id: "r-h", userId: USERS.cliente.id, serviceId: "corte-heitor", professional: "Heitor", date: day, time: "10:00" });
+    });
+    await waitForPush();
+    sent = [];
+  });
+  afterEach(() => setPushSender(null));
+
+  const who = () => sent.map((s) => s.userId).sort();
+
+  test("cliente escreve: admin e o barbeiro dele recebem, outro barbeiro não", async () => {
+    await addMessage(USERS.cliente.id, "cliente", "Posso chegar 10 min atrasado?");
+    await waitForPush();
+    assert.deepEqual(who(), [USERS.admin.id, USERS.heitor.id].sort());
+    assert.equal(sent[0].title, "Mensagem de Cliente");
+    assert.equal(sent[0].body, "Posso chegar 10 min atrasado?");
+    assert.equal(sent[0].tag, `chat-${USERS.cliente.id}`);
+    assert.equal(sent[0].url, `/admin/chat?cliente=${USERS.cliente.id}`);
+  });
+
+  test("barbeiro responde: só o cliente recebe", async () => {
+    await addMessage(USERS.cliente.id, "admin", "Sem problema!", USERS.heitor.id);
+    await waitForPush();
+    assert.deepEqual(who(), [USERS.cliente.id]);
+    assert.equal(sent[0].title, "Heitor respondeu");
+    assert.equal(sent[0].url, "/mensagens");
+  });
+
+  test("mensagem do estúdio sem autor (marketing)", async () => {
+    await addMessage(USERS.cliente.id, "admin", "Promoção de dezembro");
+    await waitForPush();
+    assert.deepEqual(who(), [USERS.cliente.id]);
+    assert.equal(sent[0].title, "Studio Heitor Macks");
+  });
+
+  test("cliente desativado não recebe", async () => {
+    await updateDb((db) => {
+      db.users.find((u) => u.id === USERS.cliente.id)!.disabledAt = new Date().toISOString();
+    });
+    await addMessage(USERS.cliente.id, "admin", "oi", USERS.heitor.id);
+    await waitForPush();
+    assert.deepEqual(who(), []);
+  });
+
+  test("remarcar pelo cliente: só o aviso de remarcação, sem aviso de chat", async () => {
+    await rescheduleForCustomer(USERS.cliente.id, "r-h", day, "11:00");
+    await waitForPush();
+    assert.ok(sent.length > 0);
+    assert.ok(sent.every((s) => s.title === "Remarcação"));
   });
 });

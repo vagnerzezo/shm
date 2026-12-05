@@ -1,11 +1,20 @@
 # Pendências — Studio Heitor Macks (SHM)
 
-**Atualizado em:** 2026-12-01.
+**Atualizado em:** 2026-12-04.
 **Estado atual:** site em produção em https://shm-eta.vercel.app (deploy automático a cada push na `main`; desde 2026-12-01 os ajustes passam antes pela branch `homolog`, ver "Branches" no `README.md`), banco no projeto Neon `shm` com as migrações até a `0008`. Em 2026-11-27 o **redesign completo** (área do cliente + painel de admin e barbeiro, celular e computador) foi para a `main` e para a produção. Desenvolvimento no branch `dev` do Neon (ver "Banco do desenvolvimento" abaixo).
 
 Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o produto.
 
-## Onde paramos (2026-12-01)
+## Onde paramos (2026-12-04)
+
+**Feito em 2026-12-04** (branch `feat/avisos-chat-lembrete`; desenho `app/doc/specs/2026-12-04-avisos-chat-lembrete-design.md`, plano `app/doc/plans/2026-12-04-avisos-chat-lembrete.md`):
+- **Aviso no celular do chat**, nos dois sentidos: cliente escreve → admin e os barbeiros que veem o cliente; estúdio escreve (resposta, "Avisar o cliente", marketing) → o cliente. A mensagem automática "Remarquei…" não avisa (já tem o aviso de remarcação).
+- **Cliente pode ativar os avisos** em Meus dados; em Mensagens, enquanto não ativou, o subtítulo vira "Quer saber quando o estúdio responder? Ative os avisos".
+- **Lembrete do horário ao cliente** (Configurações → Lembrete ao cliente; 30 min, 1h, 2h, 3h ou 1 dia; desligado por padrão). Rodada a cada 15 min (Vercel Schedules `lembretes`, rota `/api/lembretes/executar` com `CRON_SECRET`); chega entre a antecedência e até 30 min antes dela; um por reserva; remarcar vale de novo. Migração **`0009`** (`reservations.reminder_sent_at`).
+- Reservas → barbeiro já funcionava desde 2026-11-26 (só conferido).
+- **Falta (dono):** migração `0009` na produção antes do push na `main`; conferir no painel da Vercel que o Schedule `lembretes` apareceu e está ativo depois do deploy; ligar o lembrete em Configurações; testar no celular de verdade (Android e iPhone com o app instalado): mensagem nos dois sentidos e um lembrete.
+
+## Antes (2026-12-01)
 
 **Feito em 2026-12-01:**
 - Reserva de ponta a ponta no branch `dev` sem erro (detalhes em "Falta conferir", item 3, mais abaixo); os pontos achados foram corrigidos no branch `fix/pontos-do-teste-reserva` e publicados.
@@ -182,7 +191,7 @@ Detalhes na seção "Andamento" de `app/doc/plans/2026-11-11-api-v1.md`.
 - ~~**O admin não redefine a senha do barbeiro**~~ **Feito (2026-11-23):** "Nova senha" em Configurações → Profissionais (antes em Serviços), ao lado do acesso; encerra as sessões dele.
 - ~~**Chat do site** corta mensagens acima de 2000 caracteres sem avisar~~ **Feito (2026-11-19):** o site usa a mesma regra da API e mostra o erro.
 - ~~**E-mails de marketing** com rodapé simples~~ **Feito (2026-11-23):** mesmo rodapé dos e-mails do sistema, com "Deixar de receber" na última linha. O corpo continua o texto do template, sem a moldura com logo.
-- **App de celular:** virou PWA (2026-11-26, parte A: instalar). **Parte B feita em 2026-11-26** para a equipe (marcação/remarcação/cancelamento). **Para depois:** avisos para o cliente (chat, lembrete de reserva; lembrete depende do cron, 1 vez por dia no Hobby). A API v1 continua pronta (`app/doc/api/openapi.yaml`) caso um app de loja volte a ser assunto.
+- **App de celular:** virou PWA (2026-11-26, parte A: instalar). **Parte B feita em 2026-11-26** para a equipe (marcação/remarcação/cancelamento). **Feito em 2026-12-04:** avisos para o cliente (chat e lembrete do horário). A API v1 continua pronta (`app/doc/api/openapi.yaml`) caso um app de loja volte a ser assunto.
 
 ## 5. Evolução da API e do banco (do mapeamento, seção 9)
 

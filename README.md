@@ -55,4 +55,5 @@ Migrações: `drizzle/`. Para o banco de teste, `pnpm test:migrate`; para o prin
 - Projeto `shm` na Vercel, publicado em https://shm-eta.vercel.app (deploy pelo CLI: `vercel deploy --prod`).
 - Variáveis só no ambiente de produção: `DATABASE_URL`, `RESEND_API_KEY`, `MARKETING_EMAIL_FROM`, `APP_URL`, `CRON_SECRET`. `ADMIN_EMAILS` não é usado em produção: admin é quem tem `role = admin` no banco.
 - Marketing: cron da Vercel em `vercel.json`, todo dia às 12:00 UTC (9h em Brasília), chamando `GET /api/marketing/executar` com o `CRON_SECRET`. O temporizador interno (`instrumentation.ts`) só roda fora da Vercel.
+- Lembrete ao cliente: Vercel Schedules `lembretes` em `vercel.json`, a cada 15 minutos (no Hobby cada rodada pode atrasar até 15 min), chamando `GET /api/lembretes/executar` com o `CRON_SECRET`. Liga e escolhe a antecedência em Configurações → Lembrete ao cliente. Para rodar à mão: `curl -H "Authorization: Bearer $CRON_SECRET" <site>/api/lembretes/executar` (resposta `{"sent": N}`). Fora da Vercel não há temporizador para o lembrete.
 - `.vercelignore` impede o envio de `.env*` e `.data/`.

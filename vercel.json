@@ -3,5 +3,13 @@
   "framework": "nextjs",
   "installCommand": "pnpm install",
   "buildCommand": "pnpm build",
-  "crons": [{ "path": "/api/marketing/executar", "schedule": "0 12 * * *" }]
+  "crons": [{ "path": "/api/marketing/executar", "schedule": "0 12 * * *" }],
+  "schedules": {
+    "lembretes": {
+      "schedule": "*/15 * * * *",
+      "timezone": "America/Sao_Paulo",
+      "path": "/api/lembretes/executar",
+      "requestMethod": "GET"
+    }
+  }
 }

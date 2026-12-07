@@ -1,18 +1,50 @@
 # Pendências — Studio Heitor Macks (SHM)
 
-**Atualizado em:** 2026-12-04.
-**Estado atual:** site em produção em https://shm-eta.vercel.app (deploy automático a cada push na `main`; desde 2026-12-01 os ajustes passam antes pela branch `homolog`, ver "Branches" no `README.md`), banco no projeto Neon `shm` com as migrações até a `0008`. Em 2026-11-27 o **redesign completo** (área do cliente + painel de admin e barbeiro, celular e computador) foi para a `main` e para a produção. Desenvolvimento no branch `dev` do Neon (ver "Banco do desenvolvimento" abaixo).
+**Atualizado em:** 2026-12-07.
+**Estado atual:** site em produção em https://shm-eta.vercel.app (deploy automático a cada push na `main`; desde 2026-12-01 os ajustes passam antes pela branch `homolog`, ver "Branches" no `README.md`), banco no projeto Neon `shm` com as migrações até a `0008` (a `0009` está na branch `feat/avisos-chat-lembrete`, ainda não aplicada). Em 2026-11-27 o **redesign completo** (área do cliente + painel de admin e barbeiro, celular e computador) foi para a `main` e para a produção. Desenvolvimento no branch `dev` do Neon (ver "Banco do desenvolvimento" abaixo).
 
 Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o produto.
 
-## Onde paramos (2026-12-04)
+## Onde paramos (2026-12-07)
 
-**Feito em 2026-12-04** (branch `feat/avisos-chat-lembrete`; desenho `app/doc/specs/2026-12-04-avisos-chat-lembrete-design.md`, plano `app/doc/plans/2026-12-04-avisos-chat-lembrete.md`):
-- **Aviso no celular do chat**, nos dois sentidos: cliente escreve → admin e os barbeiros que veem o cliente; estúdio escreve (resposta, "Avisar o cliente", marketing) → o cliente. A mensagem automática "Remarquei…" não avisa (já tem o aviso de remarcação).
-- **Cliente pode ativar os avisos** em Meus dados; em Mensagens, enquanto não ativou, o subtítulo vira "Quer saber quando o estúdio responder? Ative os avisos".
-- **Lembrete do horário ao cliente** (Configurações → Lembrete ao cliente; 30 min, 1h, 2h, 3h ou 1 dia; desligado por padrão). Rodada a cada 15 min (Vercel Schedules `lembretes`, rota `/api/lembretes/executar` com `CRON_SECRET`); chega entre a antecedência e até 30 min antes dela; um por reserva; remarcar vale de novo. Migração **`0009`** (`reservations.reminder_sent_at`).
-- Reservas → barbeiro já funcionava desde 2026-11-26 (só conferido).
-- **Falta (dono):** migração `0009` na produção antes do push na `main`; conferir no painel da Vercel que o Schedule `lembretes` apareceu e está ativo depois do deploy; ligar o lembrete em Configurações; testar no celular de verdade (Android e iPhone com o app instalado): mensagem nos dois sentidos e um lembrete.
+**Situação:** avisos de chat e lembrete ao cliente **prontos e não integrados**. Tudo está na branch `feat/avisos-chat-lembrete` (saiu da `homolog`; não foi mergeada nem enviada ao GitHub). Testes: 293/293; build passa; revisão da branch inteira por um revisor separado, sem problema crítico. Próximo passo é decisão do dono: merge local na `homolog`, PR, ou deixar como está.
+
+Documentos: desenho `app/doc/specs/2026-12-04-avisos-chat-lembrete-design.md`, plano `app/doc/plans/2026-12-04-avisos-chat-lembrete.md`.
+
+**O que a branch faz**
+- **Reservas → barbeiro:** cliente marca, remarca ou cancela e o barbeiro (e o admin) recebem aviso. Já funcionava desde 2026-11-26; só conferido.
+- **Chat nos dois sentidos:** cliente escreve → admin e os barbeiros que veem o cliente no chat (outro barbeiro não); estúdio escreve (resposta, "Avisar o cliente" da agenda, marketing) → o cliente. A mensagem automática "Remarquei…" não avisa (já tem o aviso de remarcação). Quem avisar é decidido na mesma gravação da mensagem (`app/_lib/push/chat-recipients.ts`); o envio vai depois da resposta.
+- **Cliente pode ativar os avisos** em Meus dados; em Mensagens, enquanto não ativou, o subtítulo vira "Quer saber quando o estúdio responder? Ative os avisos" (também no iPhone sem o app instalado).
+- **Lembrete do horário ao cliente:** Configurações → Lembrete ao cliente (desligado por padrão; 30 min, 1h, 2h, 3h ou 1 dia). Rodada a cada 15 min (Vercel Schedules `lembretes` em `vercel.json`, rota `/api/lembretes/executar` com `CRON_SECRET`, `app/_lib/reminders.ts`). Chega entre a antecedência escolhida e até 30 min antes dela (atraso de até 15 min por rodada no plano Hobby), nunca depois; a menos de 5 min do horário não envia. Um por reserva (`reservations.reminder_sent_at`, migração **`0009`**); cancelada não recebe; remarcar apaga a marca e vale de novo. Texto: "Lembrete do seu horário" / "Corte com Heitor hoje às 13:00." Tocar abre `/reservas`.
+- A checagem do `CRON_SECRET` foi para `app/_lib/cron-auth.ts` e vale também para a rota do marketing.
+
+**Antes de ir para a produção (nesta ordem)**
+1. Rodar a migração `0009` no banco de produção **antes** do push na `main`: `node node_modules/drizzle-kit/bin.cjs migrate`. Sem ela o site inteiro quebra (toda leitura do banco pede a coluna nova; o build falhou no banco `dev` por isso). A coluna aceita nulo, então o código antigo continua funcionando com ela.
+2. Rodar a mesma migração no branch `dev` do Neon antes de testar localmente com `pnpm dev`.
+3. Depois do deploy: conferir no painel da Vercel (Schedules) que o `lembretes` apareceu e está ativo.
+4. Ligar o lembrete em Configurações → Lembrete ao cliente.
+5. Teste no celular de verdade (Android e iPhone com o app instalado): ativar os avisos como cliente e como barbeiro; mensagem nos dois sentidos; um lembrete chegando.
+
+**Não testado (fica com o dono):** o aviso chegando de verdade no aparelho. O Chromium do Playwright e o Chrome controlado por automação recusam a inscrição de push ("permission denied"). Conferido no servidor de teste (porta 3100): a rota do lembrete (401 sem senha; `{"sent":1}` e depois `{"sent":0}` com reserva na janela), Configurações salva e volta preenchida, o cartão do cliente e a linha em Mensagens. Quem recebe e os textos estão nos testes automáticos (`tests/chat.test.ts`, `tests/reminders.test.ts`, `tests/push.test.ts`, `tests/cron.test.ts`).
+
+**Decisões tomadas na execução (com o custo se estiverem erradas)**
+1. Lembrete abre `/reservas`, porque a página de uma reserva só não existe. Custo: o cliente vê a lista em vez da reserva.
+2. Rodada por endereço protegido por senha (`path` + `CRON_SECRET`), igual ao marketing, em vez da função privada do Vercel Schedules: `@vercel/schedules` não está instalado e não deu para confirmar o caminho da função do Next sem `vercel build` com a conta. Custo: a rota é pública, protegida só pela senha.
+3. Texto do lembrete não repete o profissional quando o nome do serviço já o tem ("Corte com Heitor hoje às 13:00."). Sem custo.
+4. A resposta da rota (`sent`) conta também os lembretes marcados de quem não tem aparelho inscrito. Custo: o número pode ser maior que os avisos entregues.
+5. A linha "Ative os avisos" aparece também no iPhone sem o app instalado (Meus dados explica como instalar). Custo: uma linha a mais no cabeçalho do chat.
+6. O cartão de avisos da equipe passou a citar as mensagens dos clientes. Sem custo.
+7. A ação de ativar os avisos (`subscribePush`) não tem teste automático; fica para o teste no aparelho. Custo: erro nela só aparece no navegador.
+8. Melhoria pedida pela revisão: cada mensagem do chat não relê mais o banco inteiro para decidir quem avisar. Sem efeito visível.
+
+**Pontos menores deixados para depois**
+- Título de mensagem do estúdio sem autor usa "Studio Heitor Macks" fixo no código, e não o nome de Configurações → Dados do estúdio (`app/_lib/push/chat-recipients.ts`).
+- O cliente vê "Heitor respondeu" também em mensagens que o estúdio inicia ("Marcamos…", "foi cancelado"); um título neutro ("Mensagem de Heitor") seria melhor.
+- Com antecedência de 1 dia, quem marca para o mesmo dia recebe o lembrete minutos depois de marcar (as reservas não guardam quando foram criadas).
+- O aviso aparece mesmo com a conversa aberta na tela (dá para filtrar no `public/sw.js`).
+- Fora da Vercel (no computador) não há temporizador do lembrete; chamar a rota à mão (comando no `README.md`).
+- `REMINDER_OPTIONS` declarado no meio dos imports de `app/_lib/db.ts` (só organização).
+- Lembrete por e-mail para quem não ativou os avisos ficou fora (pode reaproveitar a mesma rodada).
 
 ## Antes (2026-12-01)
 

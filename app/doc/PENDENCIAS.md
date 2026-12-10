@@ -1,32 +1,47 @@
 # Pendências — Studio Heitor Macks (SHM)
 
-**Atualizado em:** 2026-12-07.
-**Estado atual:** site em produção em https://shm-eta.vercel.app (deploy automático a cada push na `main`; desde 2026-12-01 os ajustes passam antes pela branch `homolog`, ver "Branches" no `README.md`), banco no projeto Neon `shm` com as migrações até a `0008` (a `0009` está na branch `feat/avisos-chat-lembrete`, ainda não aplicada). Em 2026-11-27 o **redesign completo** (área do cliente + painel de admin e barbeiro, celular e computador) foi para a `main` e para a produção. Desenvolvimento no branch `dev` do Neon (ver "Banco do desenvolvimento" abaixo).
+**Atualizado em:** 2026-12-10.
+**Estado atual:** site em produção em https://shm-eta.vercel.app (deploy automático a cada push na `main`; desde 2026-12-01 os ajustes passam antes pela branch `homolog`, ver "Branches" no `README.md`), banco no projeto Neon `shm` com as migrações até a `0010` (aplicadas na produção, no `dev` e no banco de teste em 2026-12-10). Em 2026-11-27 o **redesign completo** (área do cliente + painel de admin e barbeiro, celular e computador) foi para a `main` e para a produção. Desenvolvimento no branch `dev` do Neon (ver "Banco do desenvolvimento" abaixo).
 
 Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o produto.
 
-## Onde paramos (2026-12-07)
+## Onde paramos (2026-12-10)
 
-**Situação:** avisos de chat e lembrete ao cliente **em produção desde 2026-12-10** (migração `0009` rodada antes do push; `main` e `homolog` iguais). Testes: 293/293 na época. Falta com o dono: conferir o `lembretes` em Vercel → Schedules, ligar o lembrete em Configurações e testar num celular de verdade.
+**Situação:** tudo abaixo está **publicado em produção** (`main` e `homolog` iguais no commit `743187d`, deploy da Vercel "Ready", site e login respondendo 200, rota do lembrete 401 sem senha). Testes: 300/300. Nada pendente do lado do código.
+
+**Publicado em 2026-12-10, em ordem:**
+1. **Avisos de chat e lembrete ao cliente** (branch `feat/avisos-chat-lembrete`): migração `0009` rodada na produção antes do push.
+2. **Sino: ler um a um** (branch `feat/sino-ler-por-item`, commit `ccd6ba2`): migração `0010` rodada na produção antes do push.
+3. **Pontos menores** dos avisos, do lembrete e da área do cliente, incluindo o **lembrete por e-mail** (branch `fix/pontos-menores-2`, commit `b07b30b`, sem migração).
+4. **E-mail "Agendamento remarcado"** (branch `feat/email-remarcacao`, commit `743187d`, sem migração).
+
+**Falta com o dono (conferências no site publicado e no celular):**
+1. Vercel → Schedules: o `lembretes` apareceu e está ativo.
+2. Ligar o lembrete em Configurações → Lembrete ao cliente (vem desligado) e escolher a antecedência.
+3. Celular de verdade (Android e iPhone com o app instalado): ativar os avisos como cliente e como barbeiro; mensagem nos dois sentidos (no Android, com a conversa aberta, o aviso não deve aparecer); um lembrete chegando, no celular para quem ativou os avisos e por e-mail para quem não ativou.
+4. Remarcar um horário e conferir o e-mail com o horário novo e o antigo.
+5. Sino: clicar num aviso (só ele sai da contagem) e "Marcar todas como lidas".
+
+**Na máquina do dono:** `sudo rm -rf .next` (pasta do Next com dono root; até lá, `NEXT_DIST_DIR=.next-test pnpm dev --port 3001`). Opcional: trocar a senha do banco `dev` no Neon (apareceu numa conversa) e atualizar o `.env.local`.
 
 Documentos: desenho `app/doc/specs/2026-12-04-avisos-chat-lembrete-design.md`, plano `app/doc/plans/2026-12-04-avisos-chat-lembrete.md`.
 
-**Sino: ler um a um (2026-12-10, branch `feat/sino-ler-por-item`, migração `0010`)**
+**Sino: ler um a um (2026-12-10, branch `feat/sino-ler-por-item`, migração `0010`) — publicado**
 - Pedido do dono: abrir o sino não marca mais tudo como lido. Cada aviso fica marcado (bolinha vermelha) até ser clicado; no alto da lista, "Marcar todas como lidas" (some quando não há novos).
 - Coluna `users.notifications_read` (jsonb, chaves "id|horário"): "Confirme quem veio" volta a ser novo quando o horário dele muda. "Marcar todas" continua usando `notifications_seen_at` e limpa a lista.
 - No celular a lista do sino passou a ocupar a largura da tela (antes saía pela esquerda).
-- Testes 295/295; conferido no navegador (computador e 390 px) no banco `dev`. Migração `0010` já aplicada no `dev` e no banco de teste; **falta na produção, antes do push na `main`**.
+- Testes 295/295; conferido no navegador (computador e 390 px) no banco `dev`. Migração `0010` aplicada no `dev`, no banco de teste e na produção (antes do push).
 - Servidor local: `.next/dev/lock` é do root (criado em 10/12 17:39) e o `pnpm dev` falha com "Permission denied". Contorno: `NEXT_DIST_DIR=.next-test pnpm dev --port 3001` (pasta ignorada pelo git; outra pasta não ignorada quebra o CSS do Tailwind). Para resolver: `sudo rm -rf .next`.
 
-**O que a branch faz**
+**Avisos de chat e lembrete (branch `feat/avisos-chat-lembrete`) — publicado; o que a branch faz**
 - **Reservas → barbeiro:** cliente marca, remarca ou cancela e o barbeiro (e o admin) recebem aviso. Já funcionava desde 2026-11-26; só conferido.
 - **Chat nos dois sentidos:** cliente escreve → admin e os barbeiros que veem o cliente no chat (outro barbeiro não); estúdio escreve (resposta, "Avisar o cliente" da agenda, marketing) → o cliente. A mensagem automática "Remarquei…" não avisa (já tem o aviso de remarcação). Quem avisar é decidido na mesma gravação da mensagem (`app/_lib/push/chat-recipients.ts`); o envio vai depois da resposta.
 - **Cliente pode ativar os avisos** em Meus dados; em Mensagens, enquanto não ativou, o subtítulo vira "Quer saber quando o estúdio responder? Ative os avisos" (também no iPhone sem o app instalado).
 - **Lembrete do horário ao cliente:** Configurações → Lembrete ao cliente (desligado por padrão; 30 min, 1h, 2h, 3h ou 1 dia). Rodada a cada 15 min (Vercel Schedules `lembretes` em `vercel.json`, rota `/api/lembretes/executar` com `CRON_SECRET`, `app/_lib/reminders.ts`). Chega entre a antecedência escolhida e até 30 min antes dela (atraso de até 15 min por rodada no plano Hobby), nunca depois; a menos de 5 min do horário não envia. Um por reserva (`reservations.reminder_sent_at`, migração **`0009`**); cancelada não recebe; remarcar apaga a marca e vale de novo. Texto: "Lembrete do seu horário" / "Corte com Heitor hoje às 13:00." Tocar abre `/reservas`.
 - A checagem do `CRON_SECRET` foi para `app/_lib/cron-auth.ts` e vale também para a rota do marketing.
 
-**Antes de ir para a produção (nesta ordem)**
-1. Rodar a migração `0009` no banco de produção **antes** do push na `main`: `node node_modules/drizzle-kit/bin.cjs migrate`. Sem ela o site inteiro quebra (toda leitura do banco pede a coluna nova; o build falhou no banco `dev` por isso). A coluna aceita nulo, então o código antigo continua funcionando com ela.
+**Antes de ir para a produção (nesta ordem)** — itens 1 e 2 feitos em 2026-12-10; 3 a 5 estão em "Falta com o dono" no alto.
+1. ~~Rodar a migração `0009` no banco de produção **antes** do push na `main`~~ feito em 2026-12-10: `node node_modules/drizzle-kit/bin.cjs migrate`. Sem ela o site inteiro quebra (toda leitura do banco pede a coluna nova; o build falhou no banco `dev` por isso). A coluna aceita nulo, então o código antigo continua funcionando com ela.
 2. ~~Rodar a mesma migração no branch `dev` do Neon~~ feito em 2026-12-10 (coluna `reminder_sent_at` conferida). Atenção: o `drizzle.config.ts` lê o `.env` (produção); para o `dev`, passar `DATABASE_URL_UNPOOLED` do `.env.local` na linha de comando.
 3. Depois do deploy: conferir no painel da Vercel (Schedules) que o `lembretes` apareceu e está ativo.
 4. Ligar o lembrete em Configurações → Lembrete ao cliente.
@@ -44,14 +59,14 @@ Documentos: desenho `app/doc/specs/2026-12-04-avisos-chat-lembrete-design.md`, p
 7. A ação de ativar os avisos (`subscribePush`) não tem teste automático; fica para o teste no aparelho. Custo: erro nela só aparece no navegador.
 8. Melhoria pedida pela revisão: cada mensagem do chat não relê mais o banco inteiro para decidir quem avisar. Sem efeito visível.
 
-**E-mails do sistema conferidos (2026-12-10)** — branch `feat/email-remarcacao`, sem migração:
+**E-mails do sistema conferidos (2026-12-10)** — branch `feat/email-remarcacao`, sem migração — publicado:
 - Conferido no Resend: boas-vindas, agendamento e senha entregues em produção; cancelamento só nos testes de 01/12 (ninguém cancelou em produção ainda); lembrete ainda não publicado. Os 5 montam sem marcador sobrando e com o link certo.
 - **Novo e-mail "Agendamento remarcado"** (editável em Marketing → Templates → E-mails do sistema): vai quando o cliente remarca (site e API) e quando o estúdio remarca com "Avisar o cliente pelo chat e por e-mail". Card com o horário novo e uma linha "Antes".
 - **`.env.local` com `RESEND_API_KEY=` vazio**: o `pnpm dev` herdava a chave da produção e mandou 5 bounces e 1 atraso para `cliente@shm.test` (26/11 a 04/12). Para testar envio, comentar a linha e usar `delivered@resend.dev`.
 - Cliente "Milheiro teste" na produção (e-mail `@test.com`, 2 bounces em 21/11): o dono decidiu deixar a conta como está. Evitar marcar ou cancelar por ela com o "avisar" ligado, para não gerar novo bounce.
 - Ficou como está: cliente cadastrado pelo painel não recebe boas-vindas (a senha é passada pessoalmente); marcar/cancelar/remarcar pelo estúdio só manda e-mail com "avisar" ligado.
 
-**Pontos menores — feitos em 2026-12-10** (branch `fix/pontos-menores-2`, sem migração):
+**Pontos menores — feitos e publicados em 2026-12-10** (branch `fix/pontos-menores-2`, sem migração):
 - Título do aviso de mensagem do estúdio: "Mensagem de Heitor" (neutro, serve para resposta e para mensagem iniciada pelo estúdio); sem autor, o nome de Configurações → Dados do estúdio.
 - Lembrete: marcar ou remarcar já dentro da janela marca a reserva como "não precisa" (`resetReminder` em `app/_lib/reminders.ts`), então ninguém recebe lembrete minutos depois de marcar.
 - Lembrete por **e-mail** para quem não tem aparelho inscrito nos avisos (mesma rodada; texto editável em Marketing → Templates → E-mails do sistema → "Lembrete do horário"). Sem Resend configurado, só marca.

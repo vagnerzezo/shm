@@ -7,7 +7,7 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 
 ## Onde paramos (2026-12-07)
 
-**Situação:** avisos de chat e lembrete ao cliente **prontos e não integrados**. Tudo está na branch `feat/avisos-chat-lembrete` (saiu da `homolog`; não foi mergeada nem enviada ao GitHub). Testes: 293/293; build passa; revisão da branch inteira por um revisor separado, sem problema crítico. Próximo passo é decisão do dono: merge local na `homolog`, PR, ou deixar como está.
+**Situação:** avisos de chat e lembrete ao cliente **prontos e juntados na `homolog`** (merge local em 2026-12-10, avanço direto; ainda não enviados ao GitHub nem levados à `main`). Testes: 293/293; build passa; revisão da branch inteira por um revisor separado, sem problema crítico. Próximo passo: push da `homolog`, conferir localmente e, com o ok do dono, levar à `main` seguindo a lista "Antes de ir para a produção" (migração `0009` primeiro).
 
 Documentos: desenho `app/doc/specs/2026-12-04-avisos-chat-lembrete-design.md`, plano `app/doc/plans/2026-12-04-avisos-chat-lembrete.md`.
 

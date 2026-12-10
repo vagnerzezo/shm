@@ -100,7 +100,7 @@ describe("aviso do chat no celular", () => {
     await addMessage(USERS.cliente.id, "admin", "Sem problema!", USERS.heitor.id);
     await waitForPush();
     assert.deepEqual(who(), [USERS.cliente.id]);
-    assert.equal(sent[0].title, "Heitor respondeu");
+    assert.equal(sent[0].title, "Mensagem de Heitor");
     assert.equal(sent[0].url, "/mensagens");
   });
 
@@ -109,6 +109,15 @@ describe("aviso do chat no celular", () => {
     await waitForPush();
     assert.deepEqual(who(), [USERS.cliente.id]);
     assert.equal(sent[0].title, "Studio Heitor Macks");
+  });
+
+  test("sem autor: usa o nome do estúdio das Configurações", async () => {
+    await updateDb((db) => {
+      db.studio = { name: "Barbearia Nova", address: [], phone: "" };
+    });
+    await addMessage(USERS.cliente.id, "admin", "Promoção de dezembro");
+    await waitForPush();
+    assert.equal(sent[0].title, "Barbearia Nova");
   });
 
   test("cliente desativado não recebe", async () => {

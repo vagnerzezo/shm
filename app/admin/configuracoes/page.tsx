@@ -162,7 +162,7 @@ export default async function ConfiguracoesPage(props: PageProps<"/admin/configu
             <section className={card}>
               <h2 className="text-lg font-bold">Lembrete ao cliente</h2>
               <p className={cn("mt-1 mb-4 text-sm", muted)}>
-                Vai para os clientes que ativaram os avisos no celular. Pode chegar até 30 minutos antes do escolhido.
+                Vai no celular para quem ativou os avisos e por e-mail para os outros. Pode chegar até 30 minutos antes do escolhido; quem marca já dentro desse prazo não recebe.
               </p>
               <ReminderForm settings={reminderSettingsOf(await readDb())} />
             </section>

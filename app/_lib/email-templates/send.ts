@@ -3,11 +3,13 @@ import { appUrl, emailProviderReady, sendEmail } from "../email";
 import { readDb, updateDb, type StoredReservation } from "../db";
 import { pushNotification } from "../notifications";
 import { findService, type Service } from "../services";
+import { reminderWhen } from "../reminder-when";
 import { studioOf } from "../studio";
 import {
   bookingCancelledEmail,
   bookingConfirmedEmail,
   passwordResetEmail,
+  reminderEmail,
   welcomeEmail,
   type BookingInfo,
   type BuiltEmail,
@@ -117,6 +119,22 @@ export async function sendBookingCancelledEmail(
     db.systemEmails?.cancelamento,
   );
   await deliver(user.email, email, `cancelamento:${reservation.id}`, "cancelamento");
+}
+
+/** Lembrete do horário por e-mail, para quem não tem aparelho inscrito nos avisos. */
+export async function sendReminderEmail(userId: string, reservationId: string, now = new Date()) {
+  const db = await readDb();
+  const user = db.users.find((u) => u.id === userId);
+  const r = db.reservations.find((x) => x.id === reservationId && x.userId === userId);
+  const service = r && findService(catalogOf(db).services, r.serviceId);
+  if (!user || !r || !service || r.cancelledAt) return;
+  const email = reminderEmail(
+    { name: user.name, booking: toBookingInfo(r, service), when: reminderWhen(r.date, now), reservationsUrl: `${appUrl()}/reservas` },
+    studioOf(db),
+    undefined,
+    db.systemEmails?.lembrete,
+  );
+  await deliver(user.email, email, `lembrete:${r.id}:${r.date}T${r.time}`, "lembrete");
 }
 
 export async function sendPasswordResetEmail(

@@ -9,6 +9,7 @@ import {
   bookingCancelledEmail,
   bookingConfirmedEmail,
   passwordResetEmail,
+  reminderEmail,
   welcomeEmail,
   type BuiltEmail,
 } from "./templates";
@@ -45,6 +46,8 @@ export async function buildSample(
         mode,
         custom,
       );
+    case "lembrete":
+      return reminderEmail({ name: viewer.name, booking, when: "amanhã", reservationsUrl: `${appUrl()}/reservas` }, studio, mode, custom);
     case "senha":
       return passwordResetEmail({ name: viewer.name, resetUrl: `${appUrl()}/esqueci-senha`, validMinutes: 60 }, studio, mode, custom);
   }

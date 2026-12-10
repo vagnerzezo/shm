@@ -1,13 +1,18 @@
-import { addDays, nowInStudio } from "./availability";
 import { catalogOf } from "./catalog";
 import { REMINDER_OPTIONS, readDb, updateDb, type Db, type ReminderSettings, type StoredReservation } from "./db";
+import { emailProviderReady } from "./email";
+import { sendReminderEmail } from "./email-templates/send";
+import { reminderWhen } from "./reminder-when";
 import { pushEnabled, sendToUsers, type PushMessage } from "./push/dispatch";
+import { activePushSubscriptions } from "./push/subscriptions";
 import { professionalOf } from "./reservations";
 import { findService } from "./services";
 
 // Lembrete do horário ao cliente. Uma rodada a cada 15 minutos (Vercel
 // Schedules) envia os que estão na hora e marca `reminderSentAt` na mesma
-// gravação, para nunca mandar dois. Remarcar apaga a marca.
+// gravação, para nunca mandar dois. Vai no celular para quem ativou os avisos
+// e por e-mail para os outros. Marcar ou remarcar já dentro da janela marca
+// a reserva na hora (quem acabou de marcar não precisa de lembrete).
 
 export { REMINDER_OPTIONS, type ReminderSettings };
 
@@ -38,6 +43,17 @@ export function dueReminders(db: Db, now: Date): StoredReservation[] {
   });
 }
 
+/**
+ * Reserva nova ou remarcada: se o horário já está dentro da janela do lembrete,
+ * marca como "não precisa" (senão a próxima rodada lembraria minutos depois de
+ * marcar); fora dela, apaga a marca para o horário novo ser lembrado.
+ */
+export function resetReminder(db: Pick<Db, "reminder">, r: StoredReservation, now = new Date()): void {
+  const { enabled, minutesBefore } = reminderSettingsOf(db);
+  if (enabled && now.getTime() >= startOf(r) - minutesBefore * MINUTE - EARLY) r.reminderSentAt = now.toISOString();
+  else delete r.reminderSentAt;
+}
+
 /** "Corte com Heitor hoje às 13:00." O profissional só entra se o nome do serviço ainda não o tem. */
 export function reminderText(
   serviceName: string,
@@ -46,23 +62,28 @@ export function reminderText(
   now: Date,
 ): string {
   const what = professional && !serviceName.includes(professional) ? `${serviceName} com ${professional}` : serviceName;
-  const today = nowInStudio(now).date;
-  const when =
-    r.date === today ? "hoje" : r.date === addDays(today, 1) ? "amanhã" : `em ${r.date.slice(8, 10)}/${r.date.slice(5, 7)}`;
-  return `${what} ${when} às ${r.time}.`;
+  return `${what} ${reminderWhen(r.date, now)} às ${r.time}.`;
 }
 
-/** Uma rodada: marca e envia os lembretes que estão na hora. `sent`: quantos foram marcados. */
-export async function runReminders(now = new Date()): Promise<{ sent: number }> {
-  if (!pushEnabled() || !reminderSettingsOf(await readDb()).enabled) return { sent: 0 };
-  const messages = await updateDb((db) => {
-    const due = dueReminders(db, now);
+type ReminderEmailer = (userId: string, reservationId: string, now: Date) => Promise<void>;
+
+/**
+ * Uma rodada: marca e envia os lembretes que estão na hora. Quem tem aparelho
+ * inscrito recebe no celular; os outros, por e-mail. `sent`: quantos foram marcados.
+ */
+export async function runReminders(
+  now = new Date(),
+  { email = sendReminderEmail as ReminderEmailer, emailReady = emailProviderReady() } = {},
+): Promise<{ sent: number }> {
+  const push = pushEnabled();
+  if ((!push && !emailReady) || !reminderSettingsOf(await readDb()).enabled) return { sent: 0 };
+  const due = await updateDb((db) => {
     const { services } = catalogOf(db);
-    return due.map((r): PushMessage => {
+    return dueReminders(db, now).map((r) => {
       r.reminderSentAt = now.toISOString();
       const service = findService(services, r.serviceId);
       const professional = professionalOf(r, service) ?? undefined;
-      return {
+      const message: PushMessage = {
         userId: r.userId,
         payload: {
           title: "Lembrete do seu horário",
@@ -71,10 +92,20 @@ export async function runReminders(now = new Date()): Promise<{ sent: number }> 
           tag: `lembrete-${r.id}`,
         },
       };
+      return { id: r.id, message };
     });
   });
-  await sendToUsers(messages);
-  return { sent: messages.length };
+  if (due.length === 0) return { sent: 0 };
+  const withDevice = push
+    ? new Set((await activePushSubscriptions([...new Set(due.map((d) => d.message.userId))])).map((s) => s.userId))
+    : new Set<string>();
+  await sendToUsers(due.filter((d) => withDevice.has(d.message.userId)).map((d) => d.message));
+  if (emailReady) {
+    await Promise.allSettled(
+      due.filter((d) => !withDevice.has(d.message.userId)).map((d) => email(d.message.userId, d.id, now)),
+    );
+  }
+  return { sent: due.length };
 }
 
 /** Formulário de Configurações → Lembrete ao cliente. */

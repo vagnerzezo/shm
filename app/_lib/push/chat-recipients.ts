@@ -3,13 +3,12 @@ import { chatHref } from "../../admin/chat/href";
 import { customersFrom } from "../customers";
 import type { ChatMessage, Db } from "../db";
 import { toCustomer } from "../roles";
+import { studioOf } from "../studio";
 import { firstName, preview } from "./text";
 import type { PushMessage } from "./dispatch";
 
 // Aviso no celular quando chega mensagem no chat. Cliente escreveu: a equipe que
 // vê esse cliente no chat. Estúdio escreveu: o cliente. Quem escreveu não recebe.
-
-const STUDIO = "Studio Heitor Macks";
 
 export function chatPushMessages(db: Db, message: ChatMessage): PushMessage[] {
   const customer = db.users.find((u) => u.id === message.customerId);
@@ -20,7 +19,8 @@ export function chatPushMessages(db: Db, message: ChatMessage): PushMessage[] {
   if (message.from !== "cliente") {
     if (customer.disabledAt || customer.id === message.authorId) return [];
     const author = message.authorId ? db.users.find((u) => u.id === message.authorId) : undefined;
-    const title = author ? `${firstName(author.name)} respondeu` : STUDIO;
+    // Título neutro: a mensagem pode ser resposta ou iniciada pelo estúdio ("Marcamos…", "foi cancelado").
+    const title = author ? `Mensagem de ${firstName(author.name)}` : studioOf(db).name;
     return [{ userId: customer.id, payload: { title, body, url: "/mensagens", tag } }];
   }
 

@@ -17,6 +17,7 @@ import { DomainError } from "../errors";
 import { pushReservationNotice, RESCHEDULED_PREFIX } from "../notifications";
 import { normalizeNewlines } from "./messages";
 import { busyFrom, inScope, isCancelled, isPast, keepOrPick, professionalOf } from "../reservations";
+import { resetReminder } from "../reminders";
 import { roleOf } from "../roles";
 import { rulesOf } from "../schedule";
 import { findService, isActiveService, type Service } from "../services";
@@ -96,6 +97,7 @@ export async function bookForCustomer(userId: string, items: BookingInput[], not
         time,
         note: cleanedNote,
       });
+      resetReminder(db, db.reservations.at(-1)!);
       pushReservationNotice(db, "reserva_marcada", db.reservations.at(-1)!, userId);
       ids.push(id);
       // Os próximos itens do mesmo pedido enxergam este: o cliente e o profissional ficam ocupados.
@@ -154,8 +156,8 @@ export async function rescheduleForCustomer(userId: string, id: string, date: un
     }
     const before: StoredReservation = { ...r };
     Object.assign(r, { date, time, professional: keepOrPick(r.professional, service, date, time, busy, rules) });
-    // Horário novo: o lembrete vale de novo.
-    delete r.reminderSentAt;
+    // Horário novo: o lembrete vale de novo (se ainda der tempo).
+    resetReminder(db, r);
     db.messages.push({
       id: crypto.randomUUID(),
       customerId: userId,
@@ -279,6 +281,7 @@ export async function bookByAdmin(
       note,
       createdBy: "admin",
     });
+    resetReminder(db, db.reservations.at(-1)!);
     pushReservationNotice(db, "reserva_marcada", db.reservations.at(-1)!, actorId);
     return id;
   });
@@ -303,7 +306,7 @@ export async function rescheduleByAdmin(
     const { professional } = adminSlot(db, r.serviceId, date, time, { ignoreId: id, current: r.professional, only });
     const before: StoredReservation = { ...r };
     Object.assign(r, { date, time, professional });
-    delete r.reminderSentAt;
+    resetReminder(db, r);
     pushReservationNotice(db, "reserva_remarcada", r, actorId, {
       previousProfessional: professionalOf(before, findService(catalogOf(db).services, r.serviceId)),
     });

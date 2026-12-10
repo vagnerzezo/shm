@@ -34,13 +34,13 @@ export function SummaryForm({ lines, userName, loginUrl, children }: Props) {
 
       <div className="flex flex-col gap-3.5">{children}</div>
 
-      <aside className="flex flex-col gap-[18px] lg:sticky lg:top-0 lg:rounded-[20px] lg:border lg:border-[#e7e5e4] lg:bg-white lg:p-6">
+      <aside className="flex flex-col gap-[18px] lg:sticky lg:top-10 lg:rounded-[20px] lg:border lg:border-[#e7e5e4] lg:bg-white lg:p-6">
         <h2 className="text-lg font-bold max-lg:hidden">Resumo</h2>
 
         <fieldset>
           <legend className="mb-2 text-[13px] font-bold">Pagamento</legend>
           <label className="flex h-[52px] items-center gap-3 rounded-[14px] border-[1.5px] border-[#121212] bg-white px-3.5 text-[15px] font-semibold">
-            <input type="radio" name="pagamento" value="presencial" defaultChecked className="size-5 accent-[#121212]" />
+            <input type="radio" name="pagamento" value="presencial" defaultChecked required className="size-5 accent-[#121212]" />
             Pagar no dia (presencial)
           </label>
         </fieldset>
@@ -64,7 +64,7 @@ export function SummaryForm({ lines, userName, loginUrl, children }: Props) {
 
         {/* Celular: espaço da barra fixa. */}
         <div aria-hidden="true" className="h-[calc(170px+env(safe-area-inset-bottom))] lg:hidden" />
-        <div className="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:border-t max-lg:border-black/8 max-lg:bg-white/96 max-lg:px-4 max-lg:pt-3.5 max-lg:pb-[calc(12px+env(safe-area-inset-bottom))] max-lg:backdrop-blur-md">
+        <div data-barra-acao="confirmar" className="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:border-t max-lg:border-black/8 max-lg:bg-white/96 max-lg:px-4 max-lg:pt-3.5 max-lg:pb-[calc(12px+env(safe-area-inset-bottom))] max-lg:backdrop-blur-md">
           <div className="mb-3 flex items-baseline justify-between lg:hidden">
             <span className="text-sm text-[#5c5c5a]">Total · pago no estúdio</span>
             <span className="text-[22px] font-bold">{formatPrice(total)}</span>

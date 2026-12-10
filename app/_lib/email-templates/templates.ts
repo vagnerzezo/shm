@@ -140,6 +140,33 @@ export function bookingCancelledEmail(
   };
 }
 
+export function reminderEmail(
+  data: { name: string; booking: BookingInfo; when: string; reservationsUrl: string },
+  studio: StudioInfo,
+  mode?: ImageMode,
+  custom?: Partial<EmailTexts>,
+): BuiltEmail {
+  const first = firstName(data.name);
+  const { booking: b } = data;
+  const t = textsWith(emailTexts("lembrete", custom), { nome: first, estudio: studio.name, quando: data.when, ...bookingVars(b) });
+  return {
+    subject: t.subject,
+    ...renderEmail(
+      {
+        preheader: `${b.serviceName} ${data.when} às ${b.time}.`,
+        icon: "calendar-check",
+        title: t.title,
+        paragraphs: t.paragraphs,
+        cards: [bookingCard(b)],
+        cta: t.button ? { label: t.button, url: data.reservationsUrl } : undefined,
+        notes: t.notes,
+      },
+      studio,
+      mode,
+    ),
+  };
+}
+
 export function passwordResetEmail(
   data: { name: string; resetUrl: string; validMinutes: number },
   studio: StudioInfo,

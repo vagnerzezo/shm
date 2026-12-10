@@ -66,17 +66,20 @@ export default async function ConfirmacaoPage(props: PageProps<"/agendamento/con
   const user = await getCurrentUser();
   keepBarberOut(user);
   const booked = await getBookingBusy(user?.id);
-  const items = parseItems(item, nowInStudio(), booked, await getAvailabilityRules(), await getBookableServices()).sort((a, b) =>
-    `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`),
-  );
+  // Na ordem em que o cliente escolheu (o "voltar" volta ao último escolhido); na tela, por data.
+  const chosen = parseItems(item, nowInStudio(), booked, await getAvailabilityRules(), await getBookableServices());
+  const items = [...chosen].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   if (items.length === 0) redirect("/agendamento");
   const dropped = toKeys(item).length - items.length;
   const keys = items.map((i) => i.key);
-  const last = items.at(-1)!;
+  const last = chosen.at(-1)!;
 
   return (
     <>
-      <BookingHeader step={2} back={withItems(`/agendamento/horario?servico=${last.service.id}`, keys.slice(0, -1))} />
+      <BookingHeader step={2} back={withItems(
+          `/agendamento/horario?servico=${last.service.id}`,
+          chosen.slice(0, -1).map((i) => i.key),
+        )} />
       <h1 className={cn(displayClass, "mb-3.5 text-4xl lg:mb-[22px] lg:text-[52px]")}>Revise e confirme</h1>
 
       <SummaryForm

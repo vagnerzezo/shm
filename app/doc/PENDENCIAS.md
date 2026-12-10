@@ -7,7 +7,7 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 
 ## Onde paramos (2026-12-07)
 
-**Situação:** avisos de chat e lembrete ao cliente **prontos e juntados na `homolog`** (merge local em 2026-12-10, avanço direto; ainda não enviados ao GitHub nem levados à `main`). Testes: 293/293; build passa; revisão da branch inteira por um revisor separado, sem problema crítico. Próximo passo: push da `homolog`, conferir localmente e, com o ok do dono, levar à `main` seguindo a lista "Antes de ir para a produção" (migração `0009` primeiro).
+**Situação:** avisos de chat e lembrete ao cliente **em produção desde 2026-12-10** (migração `0009` rodada antes do push; `main` e `homolog` iguais). Testes: 293/293 na época. Falta com o dono: conferir o `lembretes` em Vercel → Schedules, ligar o lembrete em Configurações e testar num celular de verdade.
 
 Documentos: desenho `app/doc/specs/2026-12-04-avisos-chat-lembrete-design.md`, plano `app/doc/plans/2026-12-04-avisos-chat-lembrete.md`.
 
@@ -44,14 +44,13 @@ Documentos: desenho `app/doc/specs/2026-12-04-avisos-chat-lembrete-design.md`, p
 7. A ação de ativar os avisos (`subscribePush`) não tem teste automático; fica para o teste no aparelho. Custo: erro nela só aparece no navegador.
 8. Melhoria pedida pela revisão: cada mensagem do chat não relê mais o banco inteiro para decidir quem avisar. Sem efeito visível.
 
-**Pontos menores deixados para depois**
-- Título de mensagem do estúdio sem autor usa "Studio Heitor Macks" fixo no código, e não o nome de Configurações → Dados do estúdio (`app/_lib/push/chat-recipients.ts`).
-- O cliente vê "Heitor respondeu" também em mensagens que o estúdio inicia ("Marcamos…", "foi cancelado"); um título neutro ("Mensagem de Heitor") seria melhor.
-- Com antecedência de 1 dia, quem marca para o mesmo dia recebe o lembrete minutos depois de marcar (as reservas não guardam quando foram criadas).
-- O aviso aparece mesmo com a conversa aberta na tela (dá para filtrar no `public/sw.js`).
-- Fora da Vercel (no computador) não há temporizador do lembrete; chamar a rota à mão (comando no `README.md`).
-- `REMINDER_OPTIONS` declarado no meio dos imports de `app/_lib/db.ts` (só organização).
-- Lembrete por e-mail para quem não ativou os avisos ficou fora (pode reaproveitar a mesma rodada).
+**Pontos menores — feitos em 2026-12-10** (branch `fix/pontos-menores-2`, sem migração):
+- Título do aviso de mensagem do estúdio: "Mensagem de Heitor" (neutro, serve para resposta e para mensagem iniciada pelo estúdio); sem autor, o nome de Configurações → Dados do estúdio.
+- Lembrete: marcar ou remarcar já dentro da janela marca a reserva como "não precisa" (`resetReminder` em `app/_lib/reminders.ts`), então ninguém recebe lembrete minutos depois de marcar.
+- Lembrete por **e-mail** para quem não tem aparelho inscrito nos avisos (mesma rodada; texto editável em Marketing → Templates → E-mails do sistema → "Lembrete do horário"). Sem Resend configurado, só marca.
+- `public/sw.js`: aviso de chat não aparece se a mesma conversa está aberta e em foco. No Safari (iPhone/Mac) aparece sempre, porque o Safari cancela a inscrição de quem recebe aviso sem mostrar nada.
+- `REMINDER_OPTIONS` foi para depois dos imports de `db.ts`.
+- Continua: fora da Vercel (no computador) não há temporizador do lembrete; chamar a rota à mão (comando no `README.md`).
 
 ## Antes (2026-12-01)
 
@@ -120,7 +119,7 @@ Documentos: desenho `app/doc/specs/2026-12-04-avisos-chat-lembrete-design.md`, p
   1. **Importante, Mensagens no computador:** com conversa longa a página inteira cresce, em vez de rolar só dentro da conversa, e o campo de escrever cai para fora da tela. Causa: `app/(painel)/mensagens/page.tsx` (`lg:h-auto lg:min-h-[480px] lg:flex-1`) dentro do `<main>` sem altura limitada em `app/_components/client/client-frame.tsx`. Correção pensada: no computador, envolver título + conversa num bloco `lg:h-[calc(100dvh-5rem)] lg:flex lg:flex-col` e a grade com `lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)]`. Reproduzir antes no navegador (dá para simular colando 40 parágrafos na lista de mensagens, sem gravar no banco).
   2. **"Entrar" da sidebar do visitante perde os serviços escolhidos:** `client-sidebar.tsx` usa `href="/login"` sem `next`; trocar por `loginHref` com o caminho e a busca atuais.
   3. **Confirmação do Remarcar no iPhone:** sem tab bar e sem barra fixa, sobra só `pb-6`; os botões podem ficar sob a barra do iPhone. Somar `env(safe-area-inset-bottom)` ao espaço de baixo quando `hidesTabs` for verdadeiro.
-- **Pontos menores da revisão (ficam para depois):** aviso (toast) fica por cima da barra de confirmar nas telas sem tab bar; dia escolhido em "Outra data" some da faixa ao tocar em outro dia (guardar como "dia extra"); "voltar" do passo 3 usa o último por data, não o último escolhido; resumo da confirmação no computador gruda no topo ao rolar (`lg:top-10`); confirmação do Remarcar no celular sem `<h1>`; rádio de pagamento perdeu `required` (sem efeito hoje); `viewportFit: "cover"` pode deixar o fim das telas do admin sob a barra do iPhone (se aparecer, `pb-[max(1rem,env(safe-area-inset-bottom))]` no `PanelFrame`).
+- **Pontos menores da revisão — feitos em 2026-12-10** (branch `fix/pontos-menores-2`): toast acima da barra de ação (`data-barra-acao` + `has-[]` na `ClientFrame`); dia de "Outra data" continua na faixa ao tocar em outro dia; "voltar" do passo 3 volta ao último serviço escolhido; resumo da confirmação gruda com `lg:top-10`; `<h1>` no celular na confirmação do Remarcar; `required` no rádio de pagamento. O ponto do `viewportFit` no admin não precisou: as barras de cima e de baixo do painel já usam a área segura.
 
 **Pontos menores que sobraram** (os feitos estão nos resumos acima):
 - Sino: o número pode atrasar até 30 s ao trocar de página (é o intervalo da atualização automática). Deixado assim de propósito: corrigir pediria recarregar a moldura a cada troca de página (o dobro de consultas).
@@ -155,7 +154,7 @@ Documentos: desenho `app/doc/specs/2026-12-04-avisos-chat-lembrete-design.md`, p
      - ~~No sino, o aviso "marcou" de uma reserva remarcada depois leva ao dia antigo~~ **Corrigido:** o link segue o dia atual da reserva; se ela foi cancelada, abre só o dia.
      - ~~Tab bar do barbeiro em 360 px corta "Minha agenda"~~ **Corrigido:** na tab bar fica "Agenda"; a sidebar do computador continua "Minha agenda".
      - Testes de 26 a 29/11 mandaram e-mail para `cliente@shm.test` (bounce no Resend): antes de testar reserva, trocar o e-mail dele para `delivered@resend.dev` no `dev` e devolver no fim.
-  4. Pontos menores deixados para depois: os da lista "Pontos menores da revisão" da área do cliente, acima.
+  4. ~~Pontos menores da revisão da área do cliente~~ feitos em 2026-12-10 (ver acima).
 - **Telas que ficaram fora do redesign: feitas em 2026-11-30** (branch `feat/redesign-restantes`; o dono pediu para aplicar os padrões já aprovados, sem desenho novo). **Publicado em 30/11** (juntado na `main`, sem migração):
   - **Equipe e permissões** (pedido do dono): uma linha por pessoa com iniciais; papel num seletor Admin | Barbeiro que grava ao tocar; explicação dos papéis uma vez só no alto.
   - **404** (`app/not-found.tsx`) e **páginas de erro** no visual novo, com a peça comum `app/_components/status-screen.tsx`. Antes só o admin tinha página de erro; agora também a área do cliente (`app/(painel)/error.tsx`), a do barbeiro (`app/barbeiro/error.tsx`) e o resto (`app/error.tsx`, login, senha, descadastrar). A página de erro não foi vista no navegador (não há como provocar um erro sem mexer no código).

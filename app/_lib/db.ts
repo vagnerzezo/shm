@@ -5,13 +5,13 @@ import type { PgTable } from "drizzle-orm/pg-core";
 import { Pool } from "pg";
 import { DEFAULT_SCHEDULE } from "./availability";
 import type { SystemEmailTexts } from "./email-templates/texts";
+import * as t from "./db-schema";
+
+// Tipos do banco e acesso ao Postgres. Tabelas em `db-schema.ts`.
 
 /** Antecedências do lembrete, em minutos. */
 export const REMINDER_OPTIONS = [30, 60, 120, 180, 1440] as const;
 export type ReminderSettings = { enabled: boolean; minutesBefore: (typeof REMINDER_OPTIONS)[number] };
-import * as t from "./db-schema";
-
-// Tipos do banco e acesso ao Postgres. Tabelas em `db-schema.ts`.
 
 export type Role = "admin" | "barbeiro" | "cliente";
 

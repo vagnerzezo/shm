@@ -74,7 +74,8 @@ export function RescheduleHeader({ title = false }: { title?: boolean }) {
         <Link href="/reservas" aria-label="Voltar para Minhas reservas" className="-ml-3 grid size-11 place-items-center rounded-full hover:bg-black/5">
           <ChevronLeftIcon className="size-[22px]" />
         </Link>
-        <p className="text-[15px] font-bold">Remarcar horário</p>
+        {/* Na confirmação o título grande é só do computador: no celular, este vira o h1. */}
+        {title ? <h1 className="text-[15px] font-bold">Remarcar horário</h1> : <p className="text-[15px] font-bold">Remarcar horário</p>}
       </header>
       <div className="mb-[22px] flex flex-col gap-3 max-lg:hidden">
         <Link href="/reservas" className="flex items-center gap-1 self-start text-sm font-semibold text-[#5c5c5a] hover:text-[#121212]">

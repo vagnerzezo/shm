@@ -7,6 +7,7 @@ export const EMAIL_KINDS = {
   "boas-vindas": "Boas-vindas",
   agendamento: "Agendamento realizado",
   cancelamento: "Agendamento cancelado",
+  lembrete: "Lembrete do horário",
   senha: "Redefinição de senha",
 } as const;
 
@@ -57,6 +58,11 @@ export const EMAIL_TEXT_SPEC: Record<
     },
     vars: { ...COMMON, ...BOOKING },
   },
+  lembrete: {
+    fields: { ...FIELD },
+    vars: { ...COMMON, ...BOOKING, quando: "hoje, amanhã ou a data (ex.: em 28/11)" },
+    note: "Vai para quem não ativou os avisos no celular, quando o lembrete está ligado em Configurações.",
+  },
   senha: {
     fields: { ...FIELD },
     vars: { ...COMMON, validade: "por quanto tempo o link vale (ex.: 1 hora)" },
@@ -89,6 +95,14 @@ export const DEFAULT_EMAIL_TEXTS: Record<EmailKind, EmailTexts> = {
     textoEstudio: "Olá, {nome}. Precisamos cancelar o seu horário abaixo. Pedimos desculpas pelo transtorno.",
     botao: "Agendar novamente",
     observacoes: "Quer marcar outro dia? É só escolher um novo horário no site. Vai ser um prazer receber você.",
+  },
+  lembrete: {
+    assunto: "Lembrete: {servico} {quando} às {hora}",
+    titulo: "Seu horário está chegando",
+    texto: "Olá, {nome}! Passando para lembrar do seu horário no {estudio}:",
+    textoEstudio: "",
+    botao: "Ver minhas reservas",
+    observacoes: "Não vai conseguir vir? Você pode remarcar ou cancelar pelo site, em Minhas reservas.",
   },
   senha: {
     assunto: "Redefinir sua senha — {estudio}",

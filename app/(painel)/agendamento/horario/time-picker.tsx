@@ -107,15 +107,17 @@ export function TimePicker({ service, now, busy, rules, suggested, carry, resche
   const [date, setDate] = useState(first);
   const [time, setTime] = useState("");
   const [month, setMonth] = useState((first || now.date).slice(0, 7));
+  // Dia escolhido em "Outra data" fora dos sugeridos: fica no começo da faixa até escolher outra data.
+  const [extra, setExtra] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
 
   const slotsOf = (d: string) => getSlots(service, d, now, busy, rules);
   const times = date ? slotsOf(date) : [];
-  // Dia escolhido no calendário que não está entre os sugeridos entra no começo da faixa.
   const strip: DaySlots[] =
-    date && !suggested.some((d) => d.date === date) ? [{ date, times }, ...suggested] : suggested;
+    extra && !suggested.some((d) => d.date === extra) ? [{ date: extra, times: slotsOf(extra) }, ...suggested] : suggested;
 
   function pickDay(d: string) {
+    if (!suggested.some((s) => s.date === d)) setExtra(d);
     setDate(d);
     setTime("");
     setMonth(d.slice(0, 7));
@@ -191,7 +193,7 @@ export function TimePicker({ service, now, busy, rules, suggested, carry, resche
 
         {/* Espaço da barra de ação fixa. */}
         <div aria-hidden="true" className="h-[calc(96px+env(safe-area-inset-bottom))]" />
-        <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-t border-black/8 bg-white/96 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] backdrop-blur-md">
+        <div data-barra-acao="horario" className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-t border-black/8 bg-white/96 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] backdrop-blur-md">
           <span className="min-w-0 flex-1">
             <span className="block text-xs text-[#5c5c5a]">Escolhido</span>
             <span className="block truncate text-[15px] font-bold">{pickedLabel}</span>

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import { addDays, nowInStudio } from "../app/_lib/availability";
-import { readDb, updateDb } from "../app/_lib/db";
+import { readDb, updateDb, type StoredReservation } from "../app/_lib/db";
 import { rescheduleByAdmin, rescheduleForCustomer } from "../app/_lib/domain/bookings";
 import { setPushSender, waitForPush } from "../app/_lib/push/dispatch";
 import { savePushSubscription } from "../app/_lib/push/subscriptions";
-import { dueReminders, parseReminderForm, reminderSettingsOf, reminderText, runReminders } from "../app/_lib/reminders";
+import { dueReminders, parseReminderForm, reminderSettingsOf, reminderText, resetReminder, runReminders } from "../app/_lib/reminders";
 import { createSessionToken } from "../app/_lib/sessions";
 import { resetTestDb } from "../scripts/test-reset";
 import { USERS } from "./fixtures";
@@ -99,14 +99,39 @@ describe("lembrete: quem está na hora", () => {
     assert.equal((await readDb()).reservations[0].reminderSentAt, undefined);
   });
 
-  test("sem aparelho inscrito: marca e não envia", async () => {
+  test("sem aparelho inscrito: vai por e-mail; com aparelho, só no celular", async () => {
+    await updateDb((db) => {
+      db.reservations.push({ id: "r2", userId: USERS.cliente2.id, serviceId: "corte-heitor", professional: "Heitor", date: day, time: "13:00" });
+    });
+    const emailed: string[] = [];
+    const email = async (userId: string, id: string) => void emailed.push(`${userId}:${id}`);
+    assert.deepEqual(await runReminders(at(day, "12:00"), { email, emailReady: true }), { sent: 2 });
+    await waitForPush();
+    assert.deepEqual(sent.map((s) => s.payload.tag), ["lembrete-r1"]);
+    assert.deepEqual(emailed, [`${USERS.cliente2.id}:r2`]);
+  });
+
+  test("sem e-mail configurado: quem não tem aparelho só é marcado", async () => {
     await updateDb((db) => {
       db.reservations[0].userId = USERS.cliente2.id;
     });
-    assert.deepEqual(await runReminders(at(day, "12:00")), { sent: 1 });
+    const emailed: string[] = [];
+    const email = async (userId: string) => void emailed.push(userId);
+    assert.deepEqual(await runReminders(at(day, "12:00"), { email, emailReady: false }), { sent: 1 });
     await waitForPush();
-    assert.equal(sent.length, 0);
+    assert.deepEqual([sent.length, emailed.length], [0, 0]);
     assert.ok((await readDb()).reservations[0].reminderSentAt);
+  });
+
+  test("marcar ou remarcar já dentro da janela não lembra minutos depois", async () => {
+    const r: StoredReservation = { id: "x", userId: cliente, serviceId: "corte-heitor", date: day, time: "13:00" };
+    const on = { reminder: { enabled: true, minutesBefore: 1440 as const } };
+    resetReminder(on, r, at(day, "09:00"));
+    assert.ok(r.reminderSentAt);
+    resetReminder(on, r, at(addDays(day, -2), "09:00"));
+    assert.equal(r.reminderSentAt, undefined);
+    resetReminder({ reminder: { enabled: false, minutesBefore: 1440 } }, r, at(day, "09:00"));
+    assert.equal(r.reminderSentAt, undefined);
   });
 });
 

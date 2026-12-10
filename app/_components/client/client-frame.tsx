@@ -23,8 +23,9 @@ export async function ClientFrame({ children }: { children: ReactNode }) {
   return (
     <div
       className={cn(
-        // Toasts sobem acima da tab bar no celular.
+        // Toasts sobem acima da tab bar no celular, ou da barra de ação da tela (`data-barra-acao`, com a altura dela).
         "flex min-h-dvh w-full flex-col bg-[#f5f5f4] text-[#121212] [--toast-offset:calc(65px+env(safe-area-inset-bottom))] lg:h-dvh lg:flex-row lg:[--toast-offset:0px]",
+        "max-lg:has-[[data-barra-acao=horario]]:[--toast-offset:calc(76px+env(safe-area-inset-bottom))] max-lg:has-[[data-barra-acao=confirmar]]:[--toast-offset:calc(170px+env(safe-area-inset-bottom))]",
       )}
     >
       {/* A sidebar lê a busca do endereço (link "Entrar" do visitante). */}

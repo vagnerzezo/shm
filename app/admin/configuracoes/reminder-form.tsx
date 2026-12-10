@@ -25,7 +25,7 @@ export function ReminderForm({ settings }: { settings: ReminderSettings }) {
     <form action={action} className="flex flex-col gap-4">
       <label className="flex items-center gap-3 text-sm font-semibold">
         <input type="checkbox" role="switch" name="ativo" defaultChecked={settings.enabled} className={switchClass} />
-        Enviar lembrete no celular
+        Enviar lembrete do horário
       </label>
       <label className="max-w-xs">
         <span className={labelClass}>Quanto tempo antes do horário</span>

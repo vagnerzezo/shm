@@ -14,13 +14,14 @@ import { SystemEmailTestForm } from "./system-email-test-form";
 import { SystemEmailTextsForm } from "./system-email-texts-form";
 
 // E-mails automáticos do sistema (boas-vindas, agendamento, cancelamento,
-// lembrete, senha). O admin edita só os textos (`texts.ts`); o link, o card da reserva e
+// remarcação, lembrete, senha). O admin edita só os textos (`texts.ts`); o link, o card da reserva e
 // os dados do estúdio (logo, contato, redes, de Configurações) são automáticos.
 
 const WHEN: Record<EmailKind, string> = {
   "boas-vindas": "Quando o cliente cria a conta pelo site.",
   agendamento: "Quando o cliente marca pelo site, ou quando o estúdio marca com “avisar o cliente” ligado.",
   cancelamento: "Quando o cliente cancela, ou quando o estúdio cancela com “avisar o cliente” ligado.",
+  remarcacao: "Quando o cliente remarca, ou quando o estúdio remarca com “avisar o cliente” ligado.",
   lembrete: "Antes do horário, com o lembrete ligado em Configurações, para quem não ativou os avisos no celular.",
   senha: "Quando o cliente usa “Esqueci minha senha”.",
 };

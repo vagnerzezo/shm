@@ -7,6 +7,7 @@ export const EMAIL_KINDS = {
   "boas-vindas": "Boas-vindas",
   agendamento: "Agendamento realizado",
   cancelamento: "Agendamento cancelado",
+  remarcacao: "Agendamento remarcado",
   lembrete: "Lembrete do horário",
   senha: "Redefinição de senha",
 } as const;
@@ -58,6 +59,18 @@ export const EMAIL_TEXT_SPEC: Record<
     },
     vars: { ...COMMON, ...BOOKING },
   },
+  remarcacao: {
+    fields: {
+      assunto: FIELD.assunto,
+      titulo: FIELD.titulo,
+      texto: { ...FIELD.texto, label: "Texto quando o cliente remarca" },
+      textoEstudio: { ...FIELD.texto, label: "Texto quando o estúdio remarca" },
+      botao: FIELD.botao,
+      observacoes: FIELD.observacoes,
+    },
+    vars: { ...COMMON, ...BOOKING, dataAnterior: "data antiga", horaAnterior: "horário antigo" },
+    note: "{servico}, {data} e {hora} são do horário novo. O card mostra o horário novo e o antigo.",
+  },
   lembrete: {
     fields: { ...FIELD },
     vars: { ...COMMON, ...BOOKING, quando: "hoje, amanhã ou a data (ex.: em 28/11)" },
@@ -95,6 +108,14 @@ export const DEFAULT_EMAIL_TEXTS: Record<EmailKind, EmailTexts> = {
     textoEstudio: "Olá, {nome}. Precisamos cancelar o seu horário abaixo. Pedimos desculpas pelo transtorno.",
     botao: "Agendar novamente",
     observacoes: "Quer marcar outro dia? É só escolher um novo horário no site. Vai ser um prazer receber você.",
+  },
+  remarcacao: {
+    assunto: "Horário remarcado: {servico}, {data} às {hora}",
+    titulo: "Agendamento remarcado",
+    texto: "Olá, {nome}! Seu horário foi remarcado. Confira o novo dia e horário:",
+    textoEstudio: "Olá, {nome}. Precisamos mudar o seu horário. Confira o novo dia e horário:",
+    botao: "Ver meus agendamentos",
+    observacoes: "O novo horário não serve? Você pode remarcar de novo ou cancelar pelo site, em Minhas reservas.",
   },
   lembrete: {
     assunto: "Lembrete: {servico} {quando} às {hora}",

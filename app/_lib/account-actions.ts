@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { createSession, currentToken, deleteSession, getCurrentUser, homeOf, loginHref } from "./auth";
 import {
   assertCurrentPassword,
@@ -10,6 +11,7 @@ import {
   resetPasswordWithToken,
 } from "./domain/account";
 import { rescheduleForCustomer } from "./domain/bookings";
+import { sendBookingRescheduledEmail } from "./email-templates/send";
 import { messageOf } from "./errors";
 import { withNotice } from "./notices";
 import { unsubscribeByToken } from "./unsubscribe";
@@ -90,7 +92,8 @@ export async function rescheduleMyReservation(_prev: RescheduleState, formData: 
   if (!me) redirect(loginHref(`/reservas/${id}/remarcar`));
 
   try {
-    await rescheduleForCustomer(me.id, id, date, time);
+    const { before } = await rescheduleForCustomer(me.id, id, date, time);
+    after(() => sendBookingRescheduledEmail(me.id, id, before, { byStudio: false }));
   } catch (error) {
     return { error: messageOf(error) };
   }

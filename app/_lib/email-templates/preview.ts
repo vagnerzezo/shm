@@ -8,6 +8,7 @@ import { toBookingInfo } from "./send";
 import {
   bookingCancelledEmail,
   bookingConfirmedEmail,
+  bookingRescheduledEmail,
   passwordResetEmail,
   reminderEmail,
   welcomeEmail,
@@ -42,6 +43,13 @@ export async function buildSample(
     case "cancelamento":
       return bookingCancelledEmail(
         { name: viewer.name, booking, byStudio: true, reason: "imprevisto na agenda do profissional", bookUrl: `${appUrl()}/agendamento` },
+        studio,
+        mode,
+        custom,
+      );
+    case "remarcacao":
+      return bookingRescheduledEmail(
+        { name: viewer.name, booking, before: { date: addDays(date, -1), time: "15:00" }, byStudio: false, reservationsUrl: `${appUrl()}/reservas` },
         studio,
         mode,
         custom,

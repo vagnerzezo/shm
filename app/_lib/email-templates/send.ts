@@ -8,6 +8,7 @@ import { studioOf } from "../studio";
 import {
   bookingCancelledEmail,
   bookingConfirmedEmail,
+  bookingRescheduledEmail,
   passwordResetEmail,
   reminderEmail,
   welcomeEmail,
@@ -119,6 +120,27 @@ export async function sendBookingCancelledEmail(
     db.systemEmails?.cancelamento,
   );
   await deliver(user.email, email, `cancelamento:${reservation.id}`, "cancelamento");
+}
+
+/** Remarcação: o card mostra o horário novo (como está agora na reserva) e o antigo (`before`). */
+export async function sendBookingRescheduledEmail(
+  userId: string,
+  reservationId: string,
+  before: { date: string; time: string },
+  options: { byStudio: boolean },
+) {
+  const db = await readDb();
+  const user = db.users.find((u) => u.id === userId);
+  const r = db.reservations.find((x) => x.id === reservationId && x.userId === userId);
+  const service = r && findService(catalogOf(db).services, r.serviceId);
+  if (!user || !r || !service || r.cancelledAt) return;
+  const email = bookingRescheduledEmail(
+    { name: user.name, booking: toBookingInfo(r, service), before, byStudio: options.byStudio, reservationsUrl: `${appUrl()}/reservas` },
+    studioOf(db),
+    undefined,
+    db.systemEmails?.remarcacao,
+  );
+  await deliver(user.email, email, `remarcacao:${r.id}:${r.date}T${r.time}`, "remarcacao");
 }
 
 /** Lembrete do horário por e-mail, para quem não tem aparelho inscrito nos avisos. */

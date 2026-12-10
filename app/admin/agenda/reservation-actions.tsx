@@ -65,7 +65,7 @@ function RescheduleForm({
           <option key={t} value={t} />
         ))}
       </datalist>
-      <NotifyField />
+      <NotifyField email />
       <FormError message={state.error} />
       <div className="flex gap-2">
         <button type="submit" disabled={pending} className={cn(primaryButton, "h-10 flex-1")}>

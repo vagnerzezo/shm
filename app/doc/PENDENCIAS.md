@@ -44,6 +44,13 @@ Documentos: desenho `app/doc/specs/2026-12-04-avisos-chat-lembrete-design.md`, p
 7. A ação de ativar os avisos (`subscribePush`) não tem teste automático; fica para o teste no aparelho. Custo: erro nela só aparece no navegador.
 8. Melhoria pedida pela revisão: cada mensagem do chat não relê mais o banco inteiro para decidir quem avisar. Sem efeito visível.
 
+**E-mails do sistema conferidos (2026-12-10)** — branch `feat/email-remarcacao`, sem migração:
+- Conferido no Resend: boas-vindas, agendamento e senha entregues em produção; cancelamento só nos testes de 01/12 (ninguém cancelou em produção ainda); lembrete ainda não publicado. Os 5 montam sem marcador sobrando e com o link certo.
+- **Novo e-mail "Agendamento remarcado"** (editável em Marketing → Templates → E-mails do sistema): vai quando o cliente remarca (site e API) e quando o estúdio remarca com "Avisar o cliente pelo chat e por e-mail". Card com o horário novo e uma linha "Antes".
+- **`.env.local` com `RESEND_API_KEY=` vazio**: o `pnpm dev` herdava a chave da produção e mandou 5 bounces e 1 atraso para `cliente@shm.test` (26/11 a 04/12). Para testar envio, comentar a linha e usar `delivered@resend.dev`.
+- Cliente "Milheiro teste" na produção (e-mail `@test.com`, 2 bounces em 21/11): o dono decidiu deixar a conta como está. Evitar marcar ou cancelar por ela com o "avisar" ligado, para não gerar novo bounce.
+- Ficou como está: cliente cadastrado pelo painel não recebe boas-vindas (a senha é passada pessoalmente); marcar/cancelar/remarcar pelo estúdio só manda e-mail com "avisar" ligado.
+
 **Pontos menores — feitos em 2026-12-10** (branch `fix/pontos-menores-2`, sem migração):
 - Título do aviso de mensagem do estúdio: "Mensagem de Heitor" (neutro, serve para resposta e para mensagem iniciada pelo estúdio); sem autor, o nome de Configurações → Dados do estúdio.
 - Lembrete: marcar ou remarcar já dentro da janela marca a reserva como "não precisa" (`resetReminder` em `app/_lib/reminders.ts`), então ninguém recebe lembrete minutos depois de marcar.

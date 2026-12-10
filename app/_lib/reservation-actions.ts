@@ -9,7 +9,7 @@ import { getCurrentUser } from "./auth";
 import { formatLongDate, nowInStudio } from "./availability";
 import { catalogOf } from "./catalog";
 import { addMessage } from "./chat";
-import { sendBookingCancelledEmail, sendBookingConfirmedEmail } from "./email-templates/send";
+import { sendBookingCancelledEmail, sendBookingConfirmedEmail, sendBookingRescheduledEmail } from "./email-templates/send";
 import { readDb, type Attendance } from "./db";
 import { withNotice } from "./notices";
 import { setAttendanceFor } from "./domain/barber";
@@ -85,6 +85,8 @@ export async function rescheduleReservation(
       `Seu horário de ${service?.name ?? "atendimento"} mudou: de ${formatLongDate(before.date)} às ${before.time} para ${formatLongDate(date)} às ${time}.`,
       user.id,
     );
+    const was = before;
+    after(() => sendBookingRescheduledEmail(was.userId, id, was, { byStudio: true }));
   }
   redirect(withNotice(agendaHref("dia", date, id), "reserva-remarcada"));
 }

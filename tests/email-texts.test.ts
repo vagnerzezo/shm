@@ -4,7 +4,9 @@ import type { StudioInfo } from "../app/_lib/db";
 import {
   bookingCancelledEmail,
   bookingConfirmedEmail,
+  bookingRescheduledEmail,
   passwordResetEmail,
+  reminderEmail,
   welcomeEmail,
   type BookingInfo,
 } from "../app/_lib/email-templates/templates";
@@ -74,6 +76,25 @@ describe("e-mails do sistema com texto editado", () => {
     );
     assert.match(byStudio.text, /Nós cancelamos Corte de 28 de novembro de 2026\./);
     assert.match(byStudio.text, /Motivo: férias/);
+  });
+
+  test("remarcação: horário novo no assunto, antigo no card, texto de quem remarcou", () => {
+    const data = { name: "Ana", booking, before: { date: "2026-11-27", time: "15:00" }, reservationsUrl: "https://x/r" };
+    const byClient = bookingRescheduledEmail({ ...data, byStudio: false }, studio);
+    assert.equal(byClient.subject, "Horário remarcado: Corte, 28 de novembro de 2026 às 09:00");
+    assert.match(byClient.text, /Seu horário foi remarcado\./);
+    assert.match(byClient.text, /Antes: .*27 de novembro de 2026 às 15:00/);
+    assert.match(byClient.html, /href="https:\/\/x\/r"/);
+    const byStudio = bookingRescheduledEmail({ ...data, byStudio: true }, studio, undefined, {
+      textoEstudio: "Mudamos de {dataAnterior} {horaAnterior} para {data} {hora}.",
+    });
+    assert.match(byStudio.text, /Mudamos de 27 de novembro de 2026 15:00 para 28 de novembro de 2026 09:00\./);
+  });
+
+  test("lembrete: assunto com hoje/amanhã e o card do horário", () => {
+    const email = reminderEmail({ name: "Ana", booking, when: "amanhã", reservationsUrl: "https://x/r" }, studio);
+    assert.equal(email.subject, "Lembrete: Corte amanhã às 09:00");
+    assert.match(email.text, /Passando para lembrar do seu horário no Studio Teste/);
   });
 
   test("vários horários de uma vez: assunto e título no plural, observação editada vale", () => {

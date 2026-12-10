@@ -20,7 +20,7 @@ Documentos: desenho `app/doc/specs/2026-12-04-avisos-chat-lembrete-design.md`, p
 
 **Antes de ir para a produção (nesta ordem)**
 1. Rodar a migração `0009` no banco de produção **antes** do push na `main`: `node node_modules/drizzle-kit/bin.cjs migrate`. Sem ela o site inteiro quebra (toda leitura do banco pede a coluna nova; o build falhou no banco `dev` por isso). A coluna aceita nulo, então o código antigo continua funcionando com ela.
-2. Rodar a mesma migração no branch `dev` do Neon antes de testar localmente com `pnpm dev`.
+2. ~~Rodar a mesma migração no branch `dev` do Neon~~ feito em 2026-12-10 (coluna `reminder_sent_at` conferida). Atenção: o `drizzle.config.ts` lê o `.env` (produção); para o `dev`, passar `DATABASE_URL_UNPOOLED` do `.env.local` na linha de comando.
 3. Depois do deploy: conferir no painel da Vercel (Schedules) que o `lembretes` apareceu e está ativo.
 4. Ligar o lembrete em Configurações → Lembrete ao cliente.
 5. Teste no celular de verdade (Android e iPhone com o app instalado): ativar os avisos como cliente e como barbeiro; mensagem nos dois sentidos; um lembrete chegando.

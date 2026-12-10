@@ -20,7 +20,7 @@ import { bookForCustomer, cancelForCustomer } from "./domain/bookings";
 import { canOpen, scopeOf } from "./access";
 import { getCustomer } from "./customers";
 import { messageText } from "./domain/messages";
-import { markBellSeen } from "./notifications";
+import { markBellItemRead, markBellSeen } from "./notifications";
 import { DomainError, messageOf } from "./errors";
 import { profileInputOf } from "./profile";
 import { addMessage, markConversationRead, markReadByCustomer } from "./chat";
@@ -183,7 +183,14 @@ export async function markCustomerReadAction() {
   if ((await markReadByCustomer(user.id)) > 0) refresh();
 }
 
-/** Abriu o sino: o que estava na lista (até o aviso mais novo, `upTo`) passa a ser visto. */
+/** Clicou num aviso do sino: só ele passa a ser lido. */
+export async function markBellItemReadAction(key: string) {
+  const user = await getCurrentUser();
+  if (!user || (user.role !== "admin" && user.role !== "barbeiro")) return;
+  await markBellItemRead(user.id, key);
+}
+
+/** "Marcar todas como lidas": o que estava na lista (até o aviso mais novo, `upTo`) passa a ser visto. */
 export async function markBellSeenAction(upTo?: string) {
   const user = await getCurrentUser();
   if (!user || (user.role !== "admin" && user.role !== "barbeiro")) return;

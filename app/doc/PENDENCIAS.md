@@ -11,6 +11,13 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 
 Documentos: desenho `app/doc/specs/2026-12-04-avisos-chat-lembrete-design.md`, plano `app/doc/plans/2026-12-04-avisos-chat-lembrete.md`.
 
+**Sino: ler um a um (2026-12-10, branch `feat/sino-ler-por-item`, migração `0010`)**
+- Pedido do dono: abrir o sino não marca mais tudo como lido. Cada aviso fica marcado (bolinha vermelha) até ser clicado; no alto da lista, "Marcar todas como lidas" (some quando não há novos).
+- Coluna `users.notifications_read` (jsonb, chaves "id|horário"): "Confirme quem veio" volta a ser novo quando o horário dele muda. "Marcar todas" continua usando `notifications_seen_at` e limpa a lista.
+- No celular a lista do sino passou a ocupar a largura da tela (antes saía pela esquerda).
+- Testes 295/295; conferido no navegador (computador e 390 px) no banco `dev`. Migração `0010` já aplicada no `dev` e no banco de teste; **falta na produção, antes do push na `main`**.
+- Servidor local: `.next/dev/lock` é do root (criado em 10/12 17:39) e o `pnpm dev` falha com "Permission denied". Contorno: `NEXT_DIST_DIR=.next-test pnpm dev --port 3001` (pasta ignorada pelo git; outra pasta não ignorada quebra o CSS do Tailwind). Para resolver: `sudo rm -rf .next`.
+
 **O que a branch faz**
 - **Reservas → barbeiro:** cliente marca, remarca ou cancela e o barbeiro (e o admin) recebem aviso. Já funcionava desde 2026-11-26; só conferido.
 - **Chat nos dois sentidos:** cliente escreve → admin e os barbeiros que veem o cliente no chat (outro barbeiro não); estúdio escreve (resposta, "Avisar o cliente" da agenda, marketing) → o cliente. A mensagem automática "Remarquei…" não avisa (já tem o aviso de remarcação). Quem avisar é decidido na mesma gravação da mensagem (`app/_lib/push/chat-recipients.ts`); o envio vai depois da resposta.

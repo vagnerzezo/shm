@@ -81,7 +81,11 @@ const studioInstant = (date: string, time: string) => new Date(`${date}T${time}:
 const WINDOW_DAYS = 30;
 const MAX_ITEMS = 30;
 
-export type BellItem = { id: string; text: string; at: string; href: string; unseen: boolean };
+export type BellItem = { id: string; key: string; text: string; at: string; href: string; unseen: boolean };
+
+/** Chave de leitura de um aviso: o mesmo aviso com outro horário (ex.: "Confirme quem veio") volta a ser novo. */
+const readKey = (i: { id: string; at: string }) => `${i.id}|${i.at}`;
+const atOfKey = (key: string) => key.slice(key.lastIndexOf("|") + 1);
 
 /**
  * Para onde cada aviso leva. `current` é a reserva como está agora: um "marcou" de
@@ -118,9 +122,11 @@ export async function getBell(user: Customer, preloaded?: Db): Promise<{ unseen:
   // A moldura do painel passa o banco que já leu: uma leitura só por tela.
   const db = preloaded ?? (await readDb());
   const since = new Date(Date.now() - WINDOW_DAYS * DAY_MS).toISOString();
-  const seenAt = db.users.find((u) => u.id === user.id)?.notificationsSeenAt;
+  const me = db.users.find((u) => u.id === user.id);
+  const seenAt = me?.notificationsSeenAt;
   const seen = seenAt && seenAt > since ? seenAt : since;
-  const items: Omit<BellItem, "unseen">[] = [];
+  const read = new Set(me?.notificationsRead ?? []);
+  const items: Omit<BellItem, "unseen" | "key">[] = [];
 
   const reservations = new Map(db.reservations.map((r) => [r.id, r]));
   for (const n of db.notifications) {
@@ -167,12 +173,32 @@ export async function getBell(user: Customer, preloaded?: Db): Promise<{ unseen:
   }
 
   const sorted = items.sort((a, b) => b.at.localeCompare(a.at)).slice(0, MAX_ITEMS);
-  const shown = sorted.map((i) => ({ ...i, unseen: i.at > seen }));
+  const shown = sorted.map((i) => {
+    const key = readKey(i);
+    return { ...i, key, unseen: i.at > seen && !read.has(key) };
+  });
   return { unseen: shown.filter((i) => i.unseen).length, items: shown };
 }
 
 /**
- * Abrir o sino: o que a tela mostrou passa a ser visto. `upTo` é o horário do
+ * Clicou num aviso: só ele passa a ser lido. Chaves que já ficaram para trás
+ * (antes do "visto" ou fora dos 30 dias) saem da lista, para ela não crescer.
+ */
+export async function markBellItemRead(userId: string, key: string): Promise<void> {
+  if (typeof key !== "string" || key.length > 200 || Number.isNaN(Date.parse(atOfKey(key)))) return;
+  const since = new Date(Date.now() - WINDOW_DAYS * DAY_MS).toISOString();
+  await updateDb((db) => {
+    const user = db.users.find((u) => u.id === userId);
+    if (!user) return;
+    const floor = user.notificationsSeenAt && user.notificationsSeenAt > since ? user.notificationsSeenAt : since;
+    if (atOfKey(key) <= floor) return;
+    const kept = (user.notificationsRead ?? []).filter((k) => atOfKey(k) > floor && k !== key);
+    user.notificationsRead = [...kept, key];
+  });
+}
+
+/**
+ * "Marcar todas como lidas": o que a tela mostrou passa a ser visto. `upTo` é o horário do
  * aviso mais novo da lista aberta, para não marcar um que chegou depois e não
  * apareceu. Sem ele (ou no futuro, ou inválido), vale agora. Nunca volta atrás.
  */
@@ -182,6 +208,9 @@ export async function markBellSeen(userId: string, upTo?: string): Promise<void>
   const at = valid ? new Date(Math.min(Date.parse(upTo), Date.parse(now))).toISOString() : now;
   await updateDb((db) => {
     const user = db.users.find((u) => u.id === userId);
-    if (user && !(user.notificationsSeenAt && user.notificationsSeenAt >= at)) user.notificationsSeenAt = at;
+    if (!user) return;
+    if (!(user.notificationsSeenAt && user.notificationsSeenAt >= at)) user.notificationsSeenAt = at;
+    const kept = (user.notificationsRead ?? []).filter((k) => atOfKey(k) > user.notificationsSeenAt!);
+    user.notificationsRead = kept.length ? kept : undefined;
   });
 }

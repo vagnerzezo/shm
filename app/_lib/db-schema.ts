@@ -27,6 +27,8 @@ export const users = pgTable("users", {
   createdBy: text(),
   /** Até quando a pessoa já viu o sino de notificações. */
   notificationsSeenAt: ts(),
+  /** Avisos do sino lidos um a um depois de `notificationsSeenAt` (chaves "id|horário"). */
+  notificationsRead: jsonb(),
 });
 
 const userRef = () => text().notNull().references(() => users.id, { onDelete: "cascade" });

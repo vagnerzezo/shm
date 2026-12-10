@@ -4,24 +4,25 @@ import { Bell } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { markBellSeenAction } from "@/app/_lib/actions";
+import { markBellItemReadAction, markBellSeenAction } from "@/app/_lib/actions";
 import { formatListTime } from "@/app/_lib/chat-format";
 import type { BellItem } from "@/app/_lib/notifications";
 import { cn } from "@/lib/utils";
 
 /** O que a moldura do painel sabe da pessoa e passa para o cabeçalho de cada tela. */
 type PanelValue = { bell: { unseen: number; items: BellItem[] } | null; profileHref: string };
-type PanelContext = PanelValue & { seenAll: boolean; markSeen: () => void };
+type PanelContext = PanelValue & { seenAll: boolean; readKeys: Set<string>; markSeen: () => void; markRead: (key: string) => void };
 
 const Ctx = createContext<PanelContext | null>(null);
 
 /**
- * Fica no layout, que continua montado ao trocar de página: guarda o "já vi"
- * para o número não voltar enquanto o servidor ainda não mandou a versão nova.
+ * Fica no layout, que continua montado ao trocar de página: guarda o "já li"
+ * (todos ou um a um) para o número não voltar enquanto o servidor ainda não mandou a versão nova.
  */
 export function PanelProvider({ value, children }: { value: PanelValue; children: ReactNode }) {
   const router = useRouter();
   const [seenAll, setSeenAll] = useState(false);
+  const [readKeys, setReadKeys] = useState<Set<string>>(() => new Set());
   // Chegou aviso novo do servidor (o número dele mudou): volta a mostrar.
   const lastUnseen = useRef(value.bell?.unseen ?? 0);
   useEffect(() => {
@@ -34,7 +35,11 @@ export function PanelProvider({ value, children }: { value: PanelValue; children
     // Até o aviso mais novo da lista na tela (vem ordenada): um que chegue depois continua novo.
     void markBellSeenAction(value.bell?.items[0]?.at).then(() => router.refresh());
   };
-  return <Ctx.Provider value={{ ...value, seenAll, markSeen }}>{children}</Ctx.Provider>;
+  const markRead = (key: string) => {
+    setReadKeys((prev) => new Set(prev).add(key));
+    void markBellItemReadAction(key).then(() => router.refresh());
+  };
+  return <Ctx.Provider value={{ ...value, seenAll, readKeys, markSeen, markRead }}>{children}</Ctx.Provider>;
 }
 
 export const usePanel = () => useContext(Ctx);
@@ -46,7 +51,7 @@ const iconButton = {
   page: "relative grid size-11 place-items-center rounded-xl border border-[#e7e5e4] bg-white text-[#121212] transition hover:border-[#121212] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black",
 };
 
-/** Sino de notificações: número de não vistos; abrir marca tudo como visto. */
+/** Sino de notificações: número de não lidos; clicar num aviso marca só ele; "Marcar todas como lidas" marca o resto. */
 export function NotificationBell({ variant = "page" }: { variant?: "bar" | "page" }) {
   const panel = usePanel();
   const bell = panel?.bell;
@@ -54,8 +59,9 @@ export function NotificationBell({ variant = "page" }: { variant?: "bar" | "page
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  // Zera na hora ao abrir; volta a valer o do servidor quando chegar um aviso novo.
-  const unseen = panel?.seenAll ? 0 : (bell?.unseen ?? 0);
+  // Lido na tela (clique ou "marcar todas") vale na hora, antes de o servidor responder.
+  const isUnseen = (item: BellItem) => item.unseen && !panel?.seenAll && !panel?.readKeys.has(item.key);
+  const unseen = bell ? bell.items.filter(isUnseen).length : 0;
 
   useEffect(() => {
     if (!open) return;
@@ -81,7 +87,6 @@ export function NotificationBell({ variant = "page" }: { variant?: "bar" | "page
   function toggle() {
     const next = !open;
     setOpen(next);
-    if (next && unseen > 0) panel?.markSeen();
   }
 
   return (
@@ -113,9 +118,26 @@ export function NotificationBell({ variant = "page" }: { variant?: "bar" | "page
           tabIndex={-1}
           role="dialog"
           aria-label="Notificações"
-          className="absolute top-13 right-0 z-30 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-black/10 bg-white text-left shadow-2xl outline-none"
+          className={cn(
+            "z-30 overflow-hidden rounded-2xl border border-black/10 bg-white text-left shadow-2xl outline-none",
+            // Celular: o sino não fica na beirada (o ícone de usuário vem depois), então a lista ocupa a largura da tela.
+            variant === "bar"
+              ? "fixed inset-x-4 top-[calc(3.75rem+env(safe-area-inset-top))]"
+              : "absolute top-13 right-0 w-[min(22rem,calc(100vw-2rem))]",
+          )}
         >
-          <p className="border-b border-black/10 px-4 py-3 text-sm font-bold text-black">Notificações</p>
+          <div className="flex items-center justify-between gap-3 border-b border-black/10 px-4 py-3">
+            <p className="text-sm font-bold text-black">Notificações</p>
+            {unseen > 0 && (
+              <button
+                type="button"
+                onClick={() => panel?.markSeen()}
+                className="rounded-md text-xs font-semibold text-black/60 underline-offset-2 transition hover:text-black hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+              >
+                Marcar todas como lidas
+              </button>
+            )}
+          </div>
           {bell.items.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-black/60">Nada novo por aqui.</p>
           ) : (
@@ -124,15 +146,18 @@ export function NotificationBell({ variant = "page" }: { variant?: "bar" | "page
                 <li key={item.id}>
                   <Link
                     href={item.href}
-                    onClick={() => setOpen(false)}
+                    onClick={() => {
+                      if (isUnseen(item)) panel?.markRead(item.key);
+                      setOpen(false);
+                    }}
                     className="flex items-start gap-3 px-4 py-3 transition hover:bg-black/[0.03]"
                   >
                     <span
                       aria-hidden="true"
-                      className={cn("mt-1.5 size-2 shrink-0 rounded-full", item.unseen ? "bg-red-600" : "bg-transparent")}
+                      className={cn("mt-1.5 size-2 shrink-0 rounded-full", isUnseen(item) ? "bg-red-600" : "bg-transparent")}
                     />
                     <span className="min-w-0 flex-1">
-                      <span className={cn("block text-sm text-black", item.unseen && "font-semibold")}>{item.text}</span>
+                      <span className={cn("block text-sm text-black", isUnseen(item) && "font-semibold")}>{item.text}</span>
                       <span className="block text-xs text-black/50">{formatListTime(item.at)}</span>
                     </span>
                   </Link>

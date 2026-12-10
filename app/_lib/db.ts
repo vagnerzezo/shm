@@ -39,6 +39,8 @@ export type User = {
   professional?: string;
   /** Até quando viu o sino de notificações. */
   notificationsSeenAt?: string;
+  /** Avisos do sino lidos um a um (clicados) depois de `notificationsSeenAt`: chaves "id|horário". */
+  notificationsRead?: string[];
   /** Menus extras do barbeiro (ver `BARBER_MENUS`). Admin e cliente ignoram. */
   menus?: string[];
   /** Conta da equipe que cadastrou este cliente pelo painel. */

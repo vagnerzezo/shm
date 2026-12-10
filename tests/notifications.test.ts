@@ -9,7 +9,7 @@ import { sendWelcomeEmail } from "../app/_lib/email-templates/send";
 import { markCancelled } from "../app/_lib/reservations";
 import { resetTestDb } from "../scripts/test-reset";
 import { PASSWORD, USERS } from "./fixtures";
-import { getBell, hrefOf, isForUser, markBellSeen, type Notification } from "../app/_lib/notifications";
+import { getBell, hrefOf, isForUser, markBellItemRead, markBellSeen, type Notification } from "../app/_lib/notifications";
 import { toCustomer } from "../app/_lib/roles";
 import { runMarketing } from "../app/_lib/marketing";
 
@@ -196,6 +196,39 @@ describe("leitura do sino", () => {
     assert.equal((await getBell(await me(USERS.heitor.id))).unseen, 0);
     await markBellSeen(USERS.heitor.id, shown.items[0].at);
     assert.equal((await getBell(await me(USERS.heitor.id))).unseen, 0);
+  });
+
+  test("clicar num aviso marca só ele; os outros continuam novos", async () => {
+    await bookForCustomer(USERS.cliente.id, [{ serviceId: "corte-heitor", date: day, time: "10:00" }]);
+    await new Promise((r) => setTimeout(r, 5));
+    await bookForCustomer(USERS.cliente.id, [{ serviceId: "corte-heitor", date: day, time: "15:00" }]);
+    const before = await getBell(await me(USERS.heitor.id));
+    assert.equal(before.unseen, 2);
+    await markBellItemRead(USERS.heitor.id, before.items[0].key);
+    const after = await getBell(await me(USERS.heitor.id));
+    assert.equal(after.unseen, 1);
+    assert.deepEqual(after.items.map((i) => i.unseen), [false, true]);
+    // Marcar todas limpa a lista de lidos que ficou para trás.
+    await markBellSeen(USERS.heitor.id);
+    assert.equal((await getBell(await me(USERS.heitor.id))).unseen, 0);
+    assert.deepEqual((await readDb()).users.find((u) => u.id === USERS.heitor.id)!.notificationsRead ?? [], []);
+  });
+
+  test("aviso que muda de horário volta a ser novo; chave inválida é ignorada", async () => {
+    const past = nowInStudio().date;
+    await updateDb((db) => {
+      db.reservations.push({ id: "p1", userId: USERS.cliente.id, serviceId: "corte-heitor", professional: "Heitor", date: past, time: "00:00" });
+    });
+    const item = (await getBell(await me(USERS.heitor.id))).items.find((i) => i.id === "confirme-quem-veio")!;
+    await markBellItemRead(USERS.heitor.id, item.key);
+    assert.equal((await getBell(await me(USERS.heitor.id))).items.find((i) => i.id === item.id)!.unseen, false);
+    await updateDb((db) => {
+      db.reservations.push({ id: "p2", userId: USERS.cliente.id, serviceId: "corte-heitor", professional: "Heitor", date: past, time: "00:30" });
+    });
+    assert.equal((await getBell(await me(USERS.heitor.id))).items.find((i) => i.id === item.id)!.unseen, true);
+    await markBellItemRead(USERS.heitor.id, "x".repeat(500));
+    await markBellItemRead(USERS.heitor.id, "sem-horario");
+    assert.deepEqual((await readDb()).users.find((u) => u.id === USERS.heitor.id)!.notificationsRead, [item.key]);
   });
 
   test("remarcação do cliente aparece uma vez no sino (o aviso, não a mensagem automática)", async () => {

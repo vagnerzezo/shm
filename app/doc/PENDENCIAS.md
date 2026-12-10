@@ -9,6 +9,8 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 
 **Situação:** tudo abaixo está **publicado em produção** (`main` e `homolog` iguais no commit `743187d`, deploy da Vercel "Ready", site e login respondendo 200, rota do lembrete 401 sem senha). Testes: 300/300. Nada pendente do lado do código.
 
+**Instalar no iPhone (2026-12-10, branch `feat/instalar-iphone`, sem migração):** a Apple não deixa site se instalar sozinho, então a faixa "Instale o app do estúdio" ganhou no iPhone o botão **Instalar**, que abre uma janela com os 3 passos desenhados do Safari (Compartilhar → Adicionar à Tela de Início → Adicionar). No navegador de dentro do Instagram/WhatsApp/Facebook etc., que antes não mostrava nada, a faixa pede para abrir no Safari, com "Copiar link". Android continua com o botão que instala direto. Conferido simulando iPhone (Chromium com o user agent do iPhone); falta ver num iPhone de verdade.
+
 **Publicado em 2026-12-10, em ordem:**
 1. **Avisos de chat e lembrete ao cliente** (branch `feat/avisos-chat-lembrete`): migração `0009` rodada na produção antes do push.
 2. **Sino: ler um a um** (branch `feat/sino-ler-por-item`, commit `ccd6ba2`): migração `0010` rodada na produção antes do push.

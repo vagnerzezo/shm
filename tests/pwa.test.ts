@@ -62,15 +62,17 @@ describe("faixa de instalar", () => {
     assert.equal(installBannerFor({ ...base, userAgent: DESKTOP, maxTouchPoints: 0, hasPrompt: true }), null));
   test("já instalado não vê", () => assert.equal(installBannerFor({ ...base, standalone: true }), null));
   test('depois de "Agora não" não vê', () => assert.equal(installBannerFor({ ...base, dismissed: true }), null));
-  test("navegador do Instagram/Facebook no iPhone não vê", () => {
-    assert.equal(installBannerFor({ ...base, userAgent: INSTAGRAM_IOS }), null);
-    assert.equal(installBannerFor({ ...base, userAgent: IPHONE + " [FBAN/FBIOS;FBAV/450.0]" }), null);
+  test("navegador do Instagram/Facebook no iPhone: pede para abrir no Safari", () => {
+    assert.equal(installBannerFor({ ...base, userAgent: INSTAGRAM_IOS }), "ios-app");
+    assert.equal(installBannerFor({ ...base, userAgent: IPHONE + " [FBAN/FBIOS;FBAV/450.0]" }), "ios-app");
   });
-  test("outros navegadores de dentro de apps no iPhone não veem", () => {
+  test("outros navegadores de dentro de apps no iPhone: pede para abrir no Safari", () => {
     for (const app of [" GSA/350.0", " BytedanceWebview/d8a21c6", " musical_ly_35.0", " LinkedInApp/9.30", " Line/14.0", " Snapchat/12.0", " Twitter for iPhone"]) {
-      assert.equal(installBannerFor({ ...base, userAgent: IPHONE + app }), null, app);
+      assert.equal(installBannerFor({ ...base, userAgent: IPHONE + app }), "ios-app", app);
     }
   });
+  test('"Agora não" vale também para o aviso de abrir no Safari', () =>
+    assert.equal(installBannerFor({ ...base, userAgent: INSTAGRAM_IOS, dismissed: true }), null));
 });
 
 describe("é iPhone/iPad?", () => {

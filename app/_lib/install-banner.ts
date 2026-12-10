@@ -12,7 +12,8 @@ export type InstallEnv = {
   hasPrompt: boolean;
 };
 
-export type InstallBanner = "android" | "ios" | null;
+/** `ios-app`: iPhone dentro do navegador de outro app (Instagram etc.), onde não dá para instalar: pede para abrir no Safari. */
+export type InstallBanner = "android" | "ios" | "ios-app" | null;
 
 export const DISMISS_KEY = "shm:pwa-dispensado";
 
@@ -21,8 +22,8 @@ export function installBannerFor(env: InstallEnv): InstallBanner {
   const ua = env.userAgent;
   if (isIOS(ua, env.maxTouchPoints)) {
     // Navegador de dentro de outro app (Instagram, Facebook, Google, TikTok,
-    // LinkedIn, Line, Snapchat, X) não deixa adicionar à tela de início.
-    if (/Instagram|FBAN|FBAV|GSA\/|BytedanceWebview|musical_ly|LinkedInApp|Line\/|Snapchat|Twitter/.test(ua)) return null;
+    // LinkedIn, Line, Snapchat, X) não deixa adicionar à tela de início: pede para abrir no Safari.
+    if (/Instagram|FBAN|FBAV|GSA\/|BytedanceWebview|musical_ly|LinkedInApp|Line\/|Snapchat|Twitter/.test(ua)) return "ios-app";
     return "ios";
   }
   if (/Android/.test(ua) && env.hasPrompt) return "android";

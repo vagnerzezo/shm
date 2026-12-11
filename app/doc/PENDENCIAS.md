@@ -7,7 +7,7 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 
 ## Onde paramos (2026-12-10)
 
-**Situação:** tudo abaixo está **publicado em produção** (`main` e `homolog` iguais no commit `743187d`, deploy da Vercel "Ready", site e login respondendo 200, rota do lembrete 401 sem senha). Testes: 300/300. Nada pendente do lado do código.
+**Situação:** tudo abaixo está **publicado em produção** (`main` e `homolog` iguais no commit `08e9448`, deploy da Vercel "Ready", site e login respondendo 200, rota do lembrete 401 sem senha). Testes: 300/300. Nada pendente do lado do código.
 
 **Instalar no iPhone (2026-12-10, branch `feat/instalar-iphone`, sem migração):** a Apple não deixa site se instalar sozinho, então a faixa "Instale o app do estúdio" ganhou no iPhone o botão **Instalar**, que abre uma janela com os 3 passos desenhados do Safari (Compartilhar → Adicionar à Tela de Início → Adicionar). No navegador de dentro do Instagram/WhatsApp/Facebook etc., que antes não mostrava nada, a faixa pede para abrir no Safari, com "Copiar link". Android continua com o botão que instala direto. Conferido simulando iPhone (Chromium com o user agent do iPhone); falta ver num iPhone de verdade.
 
@@ -16,15 +16,34 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 2. **Sino: ler um a um** (branch `feat/sino-ler-por-item`, commit `ccd6ba2`): migração `0010` rodada na produção antes do push.
 3. **Pontos menores** dos avisos, do lembrete e da área do cliente, incluindo o **lembrete por e-mail** (branch `fix/pontos-menores-2`, commit `b07b30b`, sem migração).
 4. **E-mail "Agendamento remarcado"** (branch `feat/email-remarcacao`, commit `743187d`, sem migração).
+5. **Botão Instalar no iPhone** e aviso para abrir no Safari (branch `feat/instalar-iphone`, commit `08e9448`, sem migração).
 
-**Falta com o dono (conferências no site publicado e no celular):**
+**Falta com o dono** (lista completa em 2026-12-10; do lado do código não há nada pendente):
+
+*No painel da Vercel e no app*
 1. Vercel → Schedules: o `lembretes` apareceu e está ativo.
 2. Ligar o lembrete em Configurações → Lembrete ao cliente (vem desligado) e escolher a antecedência.
-3. Celular de verdade (Android e iPhone com o app instalado): ativar os avisos como cliente e como barbeiro; mensagem nos dois sentidos (no Android, com a conversa aberta, o aviso não deve aparecer); um lembrete chegando, no celular para quem ativou os avisos e por e-mail para quem não ativou.
-4. Remarcar um horário e conferir o e-mail com o horário novo e o antigo.
-5. Sino: clicar num aviso (só ele sai da contagem) e "Marcar todas como lidas".
 
-**Na máquina do dono:** `sudo rm -rf .next` (pasta do Next com dono root; até lá, `NEXT_DIST_DIR=.next-test pnpm dev --port 3001`). Opcional: trocar a senha do banco `dev` no Neon (apareceu numa conversa) e atualizar o `.env.local`.
+*No celular de verdade (Android e iPhone com o app instalado)*
+
+3. Ativar os avisos como cliente e como barbeiro; mensagem nos dois sentidos (no Android, com a conversa aberta, o aviso não deve aparecer).
+4. Um lembrete chegando: no celular para quem ativou os avisos e por e-mail para quem não ativou.
+5. Remarcar um horário e conferir o e-mail com o horário novo e o antigo ("Antes").
+6. Sino: clicar num aviso (só ele sai da contagem) e "Marcar todas como lidas".
+7. iPhone: tocar em **Instalar** e seguir os 3 passos; abrir o link pelo Instagram ou WhatsApp e conferir a faixa "abra no Safari" com **Copiar link**. Se já tocou em "Agora não" antes, testar numa aba privada.
+8. iPhone: campos de e-mail não aceitam espaço no Safari; teclado no chat, área segura embaixo, folhas de baixo.
+
+O aviso chegando de verdade no aparelho não dá para testar daqui (o navegador automatizado recusa a inscrição de push); o lado do servidor está coberto pelos testes automáticos.
+
+*Outros*
+
+9. Criar pelo painel o acesso de barbeiro do Heitor com o e-mail real (Configurações → Profissionais) e, com ele, marcar e cancelar uma reserva para fechar o teste de e-mail (item 1.6).
+10. Domínio próprio (item 1.5), por último, decidindo junto o remetente dos e-mails.
+
+*Na máquina do dono*
+
+11. `sudo rm -rf .next` (pasta do Next com dono root; até lá, `NEXT_DIST_DIR=.next-test pnpm dev --port 3001`).
+12. Opcional: trocar a senha do banco `dev` no Neon (apareceu numa conversa) e atualizar o `.env.local`.
 
 Documentos: desenho `app/doc/specs/2026-12-04-avisos-chat-lembrete-design.md`, plano `app/doc/plans/2026-12-04-avisos-chat-lembrete.md`.
 

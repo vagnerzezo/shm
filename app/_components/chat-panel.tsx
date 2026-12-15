@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useOptimistic, type ReactNode } from "react";
+import { useActionState, useEffect, useLayoutEffect, useOptimistic, type ReactNode } from "react";
 import { SendIcon } from "@/app/_components/icons";
 import { cn } from "@/lib/utils";
 import type { SendState } from "@/app/_lib/actions";
@@ -22,7 +22,20 @@ import {
   MessageScrollerItem,
   MessageScrollerProvider,
   MessageScrollerViewport,
+  useMessageScroller,
 } from "@/components/ui/message-scroller";
+
+/**
+ * Ao enviar, desce até o fim, como no WhatsApp. Roda quando surge uma mensagem
+ * nova de quem vê: a provisória ("Enviando...") e a definitiva que a substitui.
+ */
+function FollowMyMessages({ lastMineId }: { lastMineId: string | undefined }) {
+  const { scrollToEnd } = useMessageScroller();
+  useLayoutEffect(() => {
+    if (lastMineId) scrollToEnd({ behavior: "auto" });
+  }, [lastMineId, scrollToEnd]);
+  return null;
+}
 
 /**
  * Conversa de um cliente com o estúdio, usada pelo admin e pelo próprio cliente.
@@ -75,6 +88,7 @@ export function ChatPanel({
 
   // Abrir a conversa (ou chegar mensagem nova com ela aberta) marca como lida.
   const unread = messages.some((m) => m.from !== me && !m.readAt);
+  const lastMineId = shown.findLast((m) => m.from === me)?.id;
   useEffect(() => {
     if (unread && document.visibilityState === "visible") void markRead();
   }, [unread, markRead]);
@@ -102,6 +116,7 @@ export function ChatPanel({
       </header>
 
       <MessageScrollerProvider autoScroll defaultScrollPosition="end">
+        <FollowMyMessages lastMineId={lastMineId} />
         <MessageScroller className="flex-1">
           <MessageScrollerViewport>
             <MessageScrollerContent className="gap-3 px-4 py-6">
@@ -111,7 +126,7 @@ export function ChatPanel({
                 const align = mine ? "end" : "start";
                 const newDay = i === 0 || dayKey(shown[i - 1].createdAt) !== dayKey(m.createdAt);
                 return (
-                  <MessageScrollerItem key={m.id} messageId={m.id} scrollAnchor={mine}>
+                  <MessageScrollerItem key={m.id} messageId={m.id}>
                     {newDay && (
                       <p className="mb-3 text-center text-xs font-semibold tracking-widest text-black/50 uppercase">
                         {formatDay(m.createdAt)}

@@ -1,13 +1,13 @@
 # Pendências — Studio Heitor Macks (SHM)
 
 **Atualizado em:** 2026-12-15.
-**Estado atual:** site em produção em https://shm-eta.vercel.app (deploy automático a cada push na `main`; desde 2026-12-01 os ajustes passam antes pela branch `homolog`, ver "Branches" no `README.md`), banco no projeto Neon `shm` com as migrações até a `0010` na produção e até a `0011` no `dev` e no banco de teste (2026-12-15). Em 2026-11-27 o **redesign completo** (área do cliente + painel de admin e barbeiro, celular e computador) foi para a `main` e para a produção. Desenvolvimento no branch `dev` do Neon (ver "Banco do desenvolvimento" abaixo).
+**Estado atual:** site em produção em https://shm-eta.vercel.app (deploy automático a cada push na `main`; desde 2026-12-01 os ajustes passam antes pela branch `homolog`, ver "Branches" no `README.md`), banco no projeto Neon `shm` com as migrações até a `0011` (aplicadas na produção, no `dev` e no banco de teste em 2026-12-15). Em 2026-11-27 o **redesign completo** (área do cliente + painel de admin e barbeiro, celular e computador) foi para a `main` e para a produção. Desenvolvimento no branch `dev` do Neon (ver "Banco do desenvolvimento" abaixo).
 
 Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o produto.
 
 ## Onde paramos (2026-12-15)
 
-**Situação:** duas mudanças por dentro, sem tela nova, prontas nas branches `feat/profissional-id` e `perf/agenda-consultas` (a segunda saiu da primeira) e juntadas na `homolog`. **Ainda não foram para a `main`.** Testes: 305/305 (incluindo `tests/read-parts.test.ts`); conferido no navegador no banco `dev` (renomear, adicionar e remover profissional, agenda, histórico, equipe, serviços, agendamento) e a API do barbeiro.
+**Situação:** duas mudanças por dentro, sem tela nova (branches `feat/profissional-id` e `perf/agenda-consultas`), **publicadas em produção em 2026-12-15**: migração `0011` rodada na produção antes do push, deploy "Ready", site, login, agendamento e API respondendo 200, nenhuma reserva sem código depois do deploy. No mesmo dia foram publicadas duas correções de tela: a área do cliente usa a largura toda no computador, e o chat desce até o fim ao enviar mensagem (cliente e admin). Testes: 305/305 (incluindo `tests/read-parts.test.ts`); conferido no navegador no banco `dev` (renomear, adicionar e remover profissional, agenda, histórico, equipe, serviços, agendamento) e a API do barbeiro.
 
 **1. Profissional com código próprio** (branch `feat/profissional-id`, migração **`0011`**)
 - Cada profissional tem um código fixo (`professionals.id`, ex.: `heitor`); serviços, reservas, dias fechados, contas e avisos guardam o código em `professional_id`. O nome é só o que aparece na tela: renomear troca só o nome.
@@ -23,7 +23,7 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 - `tests/read-parts.test.ts` confere que cada leitura parcial dá o mesmo resultado da conta feita sobre o banco inteiro.
 - **Continua lendo o banco inteiro:** toda gravação (`updateDb` carrega tudo e trava as outras gravações), Clientes, Chat, Histórico (todas as reservas, de propósito), Configurações e Marketing. Rever quando o volume crescer; a gravação é a mudança grande.
 
-**Para ir para a produção (nesta ordem)**
+**Para ir para a produção (nesta ordem)** — itens 1 a 4 feitos em 2026-12-15 (no 4, nenhuma reserva precisou); falta o 5.
 1. Rodar a migração `0011` no banco de produção **antes** do push na `main` (`node node_modules/drizzle-kit/bin.cjs migrate`). O código antigo continua funcionando com ela (só não consegue adicionar profissional nesse intervalo).
 2. Rodar a mesma migração no branch `dev` do Neon (passar o `DATABASE_URL_UNPOOLED` do `.env.local` na linha de comando).
 3. Push da `homolog` na `main`.

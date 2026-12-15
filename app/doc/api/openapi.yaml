@@ -76,9 +76,12 @@ components:
           properties:
             email: { type: boolean }
             mensagem: { type: boolean }
-        professional:
+        professionalId:
           type: string
-          description: Nome do profissional ligado à conta (barbeiro, ou admin que também atende).
+          description: Código fixo do profissional ligado à conta (barbeiro, ou admin que também atende). Não muda quando o profissional é renomeado.
+        professional:
+          type: [string, "null"]
+          description: Nome do profissional ligado à conta. Vem junto com `professionalId`.
       example:
         id: 3f2a9c1e-8b7d-4e21-9a6f-1c2d3e4f5a6b
         name: Ana Souza
@@ -111,7 +114,7 @@ components:
             mensagem: { type: boolean }
     Service:
       type: object
-      required: [id, name, durationMinutes, priceCents, professional]
+      required: [id, name, durationMinutes, priceCents, professional, professionalId]
       properties:
         id: { type: string }
         name: { type: string }
@@ -119,8 +122,11 @@ components:
         priceCents: { type: integer, description: Preço em centavos de real. }
         professional:
           type: [string, "null"]
-          description: Profissional fixo do serviço; `null` quando qualquer profissional livre atende.
-      example: { id: corte-heitor, name: Corte com Heitor, durationMinutes: 45, priceCents: 7000, professional: Heitor }
+          description: Nome do profissional fixo do serviço; `null` quando qualquer profissional livre atende.
+        professionalId:
+          type: [string, "null"]
+          description: Código fixo do mesmo profissional (não muda ao renomear); `null` junto com `professional`.
+      example: { id: corte-heitor, name: Corte com Heitor, durationMinutes: 45, priceCents: 7000, professional: Heitor, professionalId: heitor }
     Availability:
       type: object
       required: [serviceId, days]
@@ -163,7 +169,7 @@ components:
         endTime: "10:45"
         status: agendado
         note: Primeira vez
-        service: { id: corte-heitor, name: Corte com Heitor, durationMinutes: 45, priceCents: 7000, professional: Heitor }
+        service: { id: corte-heitor, name: Corte com Heitor, durationMinutes: 45, priceCents: 7000, professional: Heitor, professionalId: heitor }
     BookingItem:
       type: object
       required: [serviceId, date, time]
@@ -641,9 +647,10 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [professional, reservations]
+                required: [professional, professionalId, reservations]
                 properties:
-                  professional: { type: string }
+                  professional: { type: [string, "null"], description: Nome do profissional. }
+                  professionalId: { type: string, description: Código fixo do profissional. }
                   reservations: { type: array, items: { $ref: "#/components/schemas/BarberReservation" } }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }

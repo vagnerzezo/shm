@@ -7,10 +7,12 @@ import { agendaHref } from "./agenda";
 import { canOpen, scopeOf } from "./access";
 import { getCurrentUser } from "./auth";
 import { formatLongDate, nowInStudio } from "./availability";
-import { catalogOf } from "./catalog";
+import { getCatalog } from "./catalog";
 import { addMessage } from "./chat";
 import { sendBookingCancelledEmail, sendBookingConfirmedEmail, sendBookingRescheduledEmail } from "./email-templates/send";
-import { readDb, type Attendance } from "./db";
+import { col, readParts, type Attendance } from "./db";
+import { users as usersTable } from "./db-schema";
+import { sql } from "drizzle-orm";
 import { withNotice } from "./notices";
 import { setAttendanceFor } from "./domain/barber";
 import { bookByAdmin, rescheduleByAdmin } from "./domain/bookings";
@@ -48,9 +50,12 @@ export async function createReservationByAdmin(
     return { error: messageOf(error) };
   }
   if (formData.get("avisar") === "on") {
-    const db = await readDb();
-    const customer = db.users.find((u) => u.id === customerId);
-    const service = findService(catalogOf(db).services, serviceId);
+    const [{ users }, { services }] = await Promise.all([
+      readParts({ users: sql`${col(usersTable, "id")} = ${customerId}` }),
+      getCatalog(),
+    ]);
+    const customer = users.find((u) => u.id === customerId);
+    const service = findService(services, serviceId);
     await addMessage(
       customerId,
       "admin",
@@ -78,7 +83,7 @@ export async function rescheduleReservation(
     return { error: messageOf(error) };
   }
   if (formData.get("avisar") === "on") {
-    const service = findService(catalogOf(await readDb()).services, before.serviceId);
+    const service = findService((await getCatalog()).services, before.serviceId);
     await addMessage(
       before.userId,
       "admin",
@@ -96,7 +101,7 @@ export async function cancelReservationByAdmin(formData: FormData) {
   const id = text(formData, "id");
   const reason = text(formData, "motivo").slice(0, 200);
 
-  const db = await readDb();
+  const catalog = await getCatalog();
   // Registra quem cancelou: o barbeiro na agenda dele, ou o admin.
   const by = user.role === "barbeiro" ? "barbeiro" : "admin";
   const target = await markCancelled(id, by, { reason, actorId: user.id }, scope);
@@ -104,7 +109,7 @@ export async function cancelReservationByAdmin(formData: FormData) {
 
   const upcoming = !isPast(target, nowInStudio());
   if (upcoming && formData.get("avisar") === "on") {
-    const service = findService(catalogOf(db).services, target.serviceId);
+    const service = findService(catalog.services, target.serviceId);
     await addMessage(
       target.userId,
       "admin",

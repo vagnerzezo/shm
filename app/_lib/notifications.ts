@@ -3,7 +3,9 @@ import { agendaHref, weekStart } from "./agenda";
 import { nowInStudio } from "./availability";
 import { catalogOf } from "./catalog";
 import { customersFrom } from "./customers";
-import { readDb, updateDb, type Db, type Notification, type StoredReservation } from "./db";
+import { or, sql } from "drizzle-orm";
+import { col, readParts, updateDb, type Db, type Notification, type StoredReservation } from "./db";
+import { messages as messagesTable, notifications as notificationsTable, reservations as reservationsTable } from "./db-schema";
 import { shortDate } from "./format";
 import { agendaFrom, professionalIdOf, statusOf } from "./reservations";
 import { findService } from "./services";
@@ -115,12 +117,46 @@ export function hrefOf(n: Notification, current?: { date: string; cancelledAt?: 
  * escopo dela e um item "Confirme quem veio" quando houver horários desta
  * semana sem veio/faltou. Mais recentes primeiro, até 30.
  */
-export async function getBell(user: Customer, preloaded?: Db): Promise<{ unseen: number; items: BellItem[] }> {
+/** O que o sino e o contador do chat leem (ver `readPanelDb`). */
+export type PanelDb = Pick<Db, "users" | "notifications" | "messages" | "reservations" | "services" | "professionals" | "studio">;
+
+/**
+ * Leitura da moldura do painel, sem o banco inteiro: avisos e mensagens dos
+ * últimos 30 dias, mensagens de clientes não lidas, as reservas desta semana
+ * em diante e as citadas nos avisos. Barbeiro: também as reservas dele (de
+ * quando quer que sejam), que dizem quais clientes ele vê no chat.
+ */
+export async function readPanelDb(user: Customer | null): Promise<PanelDb> {
+  const since = new Date(Date.now() - WINDOW_DAYS * DAY_MS).toISOString();
+  const week = weekStart(nowInStudio().date);
+  const r = (prop: Parameters<typeof col<typeof reservationsTable>>[1]) => col(reservationsTable, prop);
+  const n = (prop: Parameters<typeof col<typeof notificationsTable>>[1]) => col(notificationsTable, prop);
+  const m = (prop: Parameters<typeof col<typeof messagesTable>>[1]) => col(messagesTable, prop);
+  const barber = user?.role === "barbeiro" && user.professionalId;
+  return readParts(
+    {
+      users: true,
+      services: true,
+      professionals: true,
+      notifications: sql`${n("at")} > ${since}`,
+      messages: or(sql`${m("createdAt")} > ${since}`, sql`${m("from")} = 'cliente' and ${m("readAt")} is null`)!,
+      reservations: or(
+        sql`${r("date")} >= ${week}`,
+        sql`${r("id")} in (select ${n("reservationId")} from "notifications" where ${n("at")} > ${since})`,
+        // Reservas antigas sem quem atende ficam junto: o profissional vem do serviço.
+        barber ? sql`${r("professionalId")} = ${user.professionalId} or ${r("professionalId")} is null` : undefined,
+      )!,
+    },
+    ["studio"],
+  );
+}
+
+export async function getBell(user: Customer, preloaded?: PanelDb): Promise<{ unseen: number; items: BellItem[] }> {
   const staff = user.role === "admin" || (user.role === "barbeiro" && Boolean(user.professionalId));
   if (!staff) return { unseen: 0, items: [] };
   const scope = scopeOf(user);
   // A moldura do painel passa o banco que já leu: uma leitura só por tela.
-  const db = preloaded ?? (await readDb());
+  const db = preloaded ?? (await readPanelDb(user));
   const since = new Date(Date.now() - WINDOW_DAYS * DAY_MS).toISOString();
   const me = db.users.find((u) => u.id === user.id);
   const seenAt = me?.notificationsSeenAt;

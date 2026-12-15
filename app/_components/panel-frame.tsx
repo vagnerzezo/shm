@@ -2,8 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { scopeOf } from "@/app/_lib/access";
 import { getCurrentUser } from "@/app/_lib/auth";
 import { getUnreadCount } from "@/app/_lib/chat";
-import { getBell } from "@/app/_lib/notifications";
-import { readDb } from "@/app/_lib/db";
+import { getBell, readPanelDb } from "@/app/_lib/notifications";
 import { studioOf } from "@/app/_lib/studio";
 import { AutoRefresh } from "./auto-refresh";
 import { FlashToast } from "./flash-toast";
@@ -23,10 +22,10 @@ const hideOnFullScreen = "contents max-lg:[:root:has([data-tela-cheia])_&]:hidde
  * sidebar de 248 px no computador. O cliente usa `client/client-frame.tsx`.
  */
 export async function PanelFrame({ area: requested, children }: { area: Area; children: ReactNode }) {
-  // Uma leitura do banco por tela: estúdio, contadores e sino usam a mesma.
-  const db = await readDb();
-  const studio = studioOf(db);
+  // Uma leitura do banco por tela, só com o que a moldura usa: estúdio, contadores e sino.
   const user = await getCurrentUser();
+  const db = await readPanelDb(user);
+  const studio = studioOf(db);
   // Barbeiro abre telas de /admin (filtradas para ele), mas com o menu dele.
   const area = requested === "admin" && user?.role !== "barbeiro" ? "admin" : "barbeiro";
   const staff = user && (user.role === "admin" || (user.role === "barbeiro" && user.professionalId));

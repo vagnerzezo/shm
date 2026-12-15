@@ -1,4 +1,4 @@
-import { orm, readDb, type Db } from "./db";
+import { orm, readParts, type Db } from "./db";
 import { professionals as professionalsTable } from "./db-schema";
 import {
   categoriesOf,
@@ -49,8 +49,9 @@ export async function professionalNameOf(id: string | undefined): Promise<string
   return namesFrom(rows.length ? rows : DEFAULT_PROFESSIONALS)(id);
 }
 
+/** Catálogo atual, lendo só os serviços e os profissionais. */
 export async function getCatalog() {
-  return catalogOf(await readDb());
+  return catalogOf(await readParts({ services: true, professionals: true }));
 }
 
 /** Serviços que o cliente pode marcar. */

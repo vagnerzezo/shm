@@ -1,11 +1,38 @@
 # Pendências — Studio Heitor Macks (SHM)
 
-**Atualizado em:** 2026-12-10.
-**Estado atual:** site em produção em https://shm-eta.vercel.app (deploy automático a cada push na `main`; desde 2026-12-01 os ajustes passam antes pela branch `homolog`, ver "Branches" no `README.md`), banco no projeto Neon `shm` com as migrações até a `0010` (aplicadas na produção, no `dev` e no banco de teste em 2026-12-10). Em 2026-11-27 o **redesign completo** (área do cliente + painel de admin e barbeiro, celular e computador) foi para a `main` e para a produção. Desenvolvimento no branch `dev` do Neon (ver "Banco do desenvolvimento" abaixo).
+**Atualizado em:** 2026-12-15.
+**Estado atual:** site em produção em https://shm-eta.vercel.app (deploy automático a cada push na `main`; desde 2026-12-01 os ajustes passam antes pela branch `homolog`, ver "Branches" no `README.md`), banco no projeto Neon `shm` com as migrações até a `0010` na produção e até a `0011` no `dev` e no banco de teste (2026-12-15). Em 2026-11-27 o **redesign completo** (área do cliente + painel de admin e barbeiro, celular e computador) foi para a `main` e para a produção. Desenvolvimento no branch `dev` do Neon (ver "Banco do desenvolvimento" abaixo).
 
 Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o produto.
 
-## Onde paramos (2026-12-10)
+## Onde paramos (2026-12-15)
+
+**Situação:** duas mudanças por dentro, sem tela nova, prontas nas branches `feat/profissional-id` e `perf/agenda-consultas` (a segunda saiu da primeira) e juntadas na `homolog`. **Ainda não foram para a `main`.** Testes: 305/305 (incluindo `tests/read-parts.test.ts`); conferido no navegador no banco `dev` (renomear, adicionar e remover profissional, agenda, histórico, equipe, serviços, agendamento) e a API do barbeiro.
+
+**1. Profissional com código próprio** (branch `feat/profissional-id`, migração **`0011`**)
+- Cada profissional tem um código fixo (`professionals.id`, ex.: `heitor`); serviços, reservas, dias fechados, contas e avisos guardam o código em `professional_id`. O nome é só o que aparece na tela: renomear troca só o nome.
+- Remover não apaga mais: marca `removed_at`. Some das listas e do agendamento, mas o histórico continua com o nome, e o código não é reaproveitado (um "Jimmy" novo depois de remover o antigo vira `jimmy-2`).
+- A `0011` é a fase "expandir": cria as colunas novas, preenche a partir dos nomes e troca a chave de `professionals` para o código. As colunas antigas `professional` ficam no banco, sem uso. Nome citado em alguma tabela de alguém que já tinha saído do cadastro volta como removido. Catálogo padrão (tabela vazia) é gravado com Heitor e Jimmy.
+- API: `professional` continua sendo o nome; entrou `professionalId` em usuário, serviço e agenda do barbeiro (`openapi.yaml`).
+- Conferido: a migração num esquema separado do banco de teste, com acentos, profissional já removido e catálogo padrão (desfeita no fim).
+
+**2. Leitura só do que a tela precisa** (branch `perf/agenda-consultas`, sem migração)
+- `readParts` em `db.ts`: lê só as tabelas e as linhas pedidas, numa consulta só, no mesmo formato do `readDb`.
+- Passaram a usar: agenda (`getAgenda`, só o período e os clientes dele), horários livres (`getBookingBusy`, de hoje em diante), reservas do cliente, catálogo, regras da agenda, dados do estúdio, a moldura do painel (sino e contador do chat: só os últimos 30 dias, as não lidas e as reservas da semana em diante) e a da área do cliente.
+- Medido no banco de teste com 5.000 reservas e 5.000 mensagens: banco inteiro 6.060 ms; agenda de uma semana 161 ms; horários livres 154 ms; moldura do painel 527 ms.
+- `tests/read-parts.test.ts` confere que cada leitura parcial dá o mesmo resultado da conta feita sobre o banco inteiro.
+- **Continua lendo o banco inteiro:** toda gravação (`updateDb` carrega tudo e trava as outras gravações), Clientes, Chat, Histórico (todas as reservas, de propósito), Configurações e Marketing. Rever quando o volume crescer; a gravação é a mudança grande.
+
+**Para ir para a produção (nesta ordem)**
+1. Rodar a migração `0011` no banco de produção **antes** do push na `main` (`node node_modules/drizzle-kit/bin.cjs migrate`). O código antigo continua funcionando com ela (só não consegue adicionar profissional nesse intervalo).
+2. Rodar a mesma migração no branch `dev` do Neon (passar o `DATABASE_URL_UNPOOLED` do `.env.local` na linha de comando).
+3. Push da `homolog` na `main`.
+4. Logo depois do deploy, se alguém marcou horário entre a migração e o deploy (o código antigo grava só o nome; sem o código, a reserva fica com o profissional do serviço), preencher no banco de produção:
+   `UPDATE reservations r SET professional_id = p.id FROM professionals p WHERE r.professional_id IS NULL AND r.professional = p.name AND p.removed_at IS NULL;`
+   Para quase nunca precisar: migrar e subir em seguida.
+5. Depois de alguns dias sem problema: migração `0012` apagando as colunas antigas `professional` (users, services, reservations, closures, notifications). O snapshot da `0011` ainda lista essas colunas, então o `drizzle-kit generate` gera o `DROP` sozinho.
+
+## Antes (2026-12-10)
 
 **Situação:** tudo abaixo está **publicado em produção** (`main` e `homolog` iguais no commit `08e9448`, deploy da Vercel "Ready", site e login respondendo 200, rota do lembrete 401 sem senha). Testes: 300/300. Nada pendente do lado do código.
 
@@ -276,8 +303,8 @@ Detalhes na seção "Andamento" de `app/doc/plans/2026-11-11-api-v1.md`.
 
 ## 5. Evolução da API e do banco (do mapeamento, seção 9)
 
-- **Profissional como entidade com id** (hoje a chave é o nome; renomear mexe em várias tabelas).
-- Trocar o `readDb` (que lê o banco inteiro) por **consultas sob medida** na agenda e nos horários livres, antes de o volume crescer. Medido em 2026-11-26: a produção tem 6 usuários e 4 reservas, cerca de 6 KB, e o `readDb` leva uns 26 ms (do computador local até São Paulo). Ainda não compensa; rever quando passar de alguns milhares de reservas.
+- ~~**Profissional como entidade com id**~~ **Feito (2026-12-15):** ver "Onde paramos". Falta a migração `0012` que apaga as colunas antigas.
+- ~~Trocar o `readDb` por **consultas sob medida** na agenda e nos horários livres~~ **Feito (2026-12-15):** ver "Onde paramos". Falta a gravação (`updateDb` ainda carrega o banco inteiro) e as telas de Clientes, Chat, Histórico e Marketing.
 - **CORS**, **limite de requisições geral** e **chave de idempotência** em `POST /reservations`, se o app precisar.
 - Integrações futuras: WhatsApp como canal de mensagem e pagamento online (fora do escopo atual).
 

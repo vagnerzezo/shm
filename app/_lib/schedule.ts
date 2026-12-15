@@ -1,6 +1,6 @@
 import type { AvailabilityRules } from "./availability";
 import { catalogOf } from "./catalog";
-import { readDb, type Db } from "./db";
+import { readParts, type Db } from "./db";
 
 /** Funcionamento, períodos fechados e profissionais de um estado do banco. */
 export function rulesOf(db: Pick<Db, "schedule" | "closures" | "services" | "professionals">): AvailabilityRules {
@@ -13,5 +13,5 @@ export function rulesOf(db: Pick<Db, "schedule" | "closures" | "services" | "pro
 
 /** As regras atuais, para calcular horários. */
 export async function getAvailabilityRules(): Promise<AvailabilityRules> {
-  return rulesOf(await readDb());
+  return rulesOf(await readParts({ closures: true, services: true, professionals: true }, ["schedule"]));
 }

@@ -10,7 +10,7 @@ import { endTime } from "@/app/_lib/booking";
 import { getCatalog } from "@/app/_lib/catalog";
 import { getConversations } from "@/app/_lib/chat";
 import { formatListTime, initials } from "@/app/_lib/chat-format";
-import { readDb } from "@/app/_lib/db";
+import { readParts } from "@/app/_lib/db";
 import { shortDate } from "@/app/_lib/format";
 import { getAgenda, isDone, professionalIdOf, statusOf, type AgendaReservation } from "@/app/_lib/reservations";
 import { formatPrice, PROFESSIONAL_DOT, type Professional } from "@/app/_lib/services";
@@ -76,7 +76,7 @@ export default async function AdminHomePage() {
   const [agenda, catalog, db, conversations] = await Promise.all([
     getAgenda(monday, addDays(now.date, 7)),
     getCatalog(),
-    readDb(),
+    readParts({ closures: true }),
     getConversations(),
   ]);
   const { professionals } = catalog;

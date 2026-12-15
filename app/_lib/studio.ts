@@ -1,4 +1,4 @@
-import { readDb, type StudioInfo } from "./db";
+import { readParts, type StudioInfo } from "./db";
 
 export const DEFAULT_STUDIO: StudioInfo = {
   name: "Studio Heitor Macks",
@@ -11,5 +11,5 @@ export function studioOf(db: { studio?: StudioInfo }): StudioInfo {
 }
 
 export async function getStudio() {
-  return studioOf(await readDb());
+  return studioOf(await readParts({}, ["studio"]));
 }

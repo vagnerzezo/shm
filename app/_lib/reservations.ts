@@ -1,7 +1,9 @@
 import { freeProfessionals, nowInStudio, pickProfessional, toMinutes, type AvailabilityRules, type Busy } from "./availability";
 import type { Scope } from "./access";
 import { catalogOf, type NameOf } from "./catalog";
-import { readDb, updateDb, type Db, type Role, type StoredReservation } from "./db";
+import { and, sql, type SQL } from "drizzle-orm";
+import { col, readParts, updateDb, type Db, type Role, type StoredReservation } from "./db";
+import { reservations as reservationsTable, users as usersTable } from "./db-schema";
 import { pushReservationNotice } from "./notifications";
 import { findService, type Service } from "./services";
 
@@ -21,7 +23,11 @@ export function professionalIdOf(r: Pick<StoredReservation, "professionalId">, s
 
 /** Reservas ativas do cliente (sem as canceladas), em ordem cronológica. */
 export async function getReservations(userId: string): Promise<Reservation[]> {
-  const db = await readDb();
+  const db = await readParts({
+    reservations: reservationsWhere({ userId, includeCancelled: false }),
+    services: true,
+    professionals: true,
+  });
   const { services, nameOf } = catalogOf(db);
   return db.reservations
     .filter((r) => r.userId === userId && !isCancelled(r))
@@ -90,16 +96,35 @@ export async function markCancelled(
  * cronológica. As canceladas só vêm com `includeCancelled` (histórico).
  */
 export async function getAgenda(
-  from = "0000-01-01",
-  to = "9999-12-31",
+  from?: string,
+  to?: string,
   options: { includeCancelled?: boolean; scope?: Scope } = {},
 ): Promise<AgendaReservation[]> {
-  return agendaFrom(await readDb(), from, to, options);
+  // Só as reservas do período e os clientes delas, não o banco inteiro.
+  const where = reservationsWhere({ from, to, includeCancelled: options.includeCancelled ?? false });
+  const db = await readParts({
+    reservations: where,
+    users: sql`${col(usersTable, "id")} in (select ${col(reservationsTable, "userId")} from "reservations" where ${where})`,
+    services: true,
+    professionals: true,
+  });
+  return agendaFrom(db, from, to, options);
+}
+
+/** Filtro das reservas para `readParts`: período (inclusive), cliente e, sem `includeCancelled`, só as ativas. */
+export function reservationsWhere(f: { from?: string; to?: string; userId?: string; includeCancelled: boolean }): SQL | true {
+  const conditions = [
+    f.from && sql`${col(reservationsTable, "date")} >= ${f.from}`,
+    f.to && sql`${col(reservationsTable, "date")} <= ${f.to}`,
+    f.userId && sql`${col(reservationsTable, "userId")} = ${f.userId}`,
+    !f.includeCancelled && sql`${col(reservationsTable, "cancelledAt")} is null`,
+  ].filter((c): c is SQL => Boolean(c));
+  return conditions.length ? and(...conditions)! : true;
 }
 
 /** Igual a `getAgenda`, sobre um banco já lido (evita ler de novo na mesma tela). */
 export function agendaFrom(
-  db: Db,
+  db: Pick<Db, "reservations" | "users" | "services" | "professionals">,
   from = "0000-01-01",
   to = "9999-12-31",
   { includeCancelled = false, scope }: { includeCancelled?: boolean; scope?: Scope } = {},
@@ -142,8 +167,13 @@ export function busyFrom(
 
 /** Horários ocupados para o agendamento do cliente (sem `userId`: visitante). */
 export async function getBookingBusy(userId?: string, ignoreId?: string): Promise<Busy[]> {
-  const db = await readDb();
-  return busyFrom(db.reservations, catalogOf(db).services, { ownerId: userId, ignoreId, from: nowInStudio().date });
+  const from = nowInStudio().date;
+  const db = await readParts({
+    reservations: reservationsWhere({ from, includeCancelled: false }),
+    services: true,
+    professionals: true,
+  });
+  return busyFrom(db.reservations, catalogOf(db).services, { ownerId: userId, ignoreId, from });
 }
 
 /**

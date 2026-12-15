@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { eq, getTableColumns, getTableName, inArray, sql } from "drizzle-orm";
+import { eq, getTableColumns, getTableName, inArray, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { Pool } from "pg";
@@ -421,6 +421,59 @@ async function save(tx: Tx, before: Db, after: Db) {
 
 export async function readDb(): Promise<Db> {
   return load();
+}
+
+// ---------------------------------------------------------------------------
+// Leituras parciais: só as tabelas (e as linhas) que a tela precisa, numa
+// consulta só. Mesmo formato de `readDb`, mas só com as partes pedidas.
+
+export type DbPart = ListField;
+export type SettingKey = (typeof SETTINGS)[number];
+
+/** Coluna de uma tabela para usar nos filtros de `readParts` (`col(t.reservations, "date")`). */
+export function col<T extends PgTable>(table: T, prop: keyof T["_"]["columns"] & string): SQL {
+  return sql.raw(`${quote(getTableName(table))}.${quote(snake(prop))}`);
+}
+
+/** Uma tabela como lista JSON, na ordem de inserção. `true`: todas as linhas. */
+function listSql(table: PgTable, filter: SQL | true): SQL {
+  const name = quote(getTableName(table));
+  const pairs = fieldsOf(table).map(([prop]) => `'${prop}', ${name}.${quote(snake(prop))}`).join(", ");
+  const head = sql.raw(`(select coalesce(json_agg(json_build_object(${pairs}) order by ${name}."seq"), '[]'::json) from ${name}`);
+  return filter === true ? sql`${head})` : sql`${head} where ${filter})`;
+}
+
+/**
+ * Lê só as partes pedidas do banco. Cada lista leva um filtro (`true` = a
+ * tabela toda); `settings` diz quais configurações ler. As listas e as
+ * configurações pedidas vêm como em `readDb` (catálogo vazio = `undefined`,
+ * funcionamento e marketing com o padrão); o resto fica de fora.
+ */
+export async function readParts<K extends DbPart = never, S extends SettingKey = never>(
+  lists: { [P in K]: SQL | true },
+  settings: readonly S[] = [],
+): Promise<Pick<Db, Extract<K, keyof Db> | S>> {
+  const pieces = LISTS.filter(({ field }) => field in lists).map(
+    ({ field, table }) => sql`${sql.raw(`'${field}'`)}, ${listSql(table, (lists as Record<string, SQL | true>)[field])}`,
+  );
+  if (settings.length) {
+    const keys = sql.join(settings.map((k) => sql`${k}`), sql`, `);
+    pieces.push(sql`'settings', (select coalesce(json_object_agg(key, value), '{}'::json) from settings where key in (${keys}))`);
+  }
+  if (!pieces.length) return {} as Pick<Db, Extract<K, keyof Db> | S>;
+  const result = await orm.execute(sql`select json_build_object(${sql.join(pieces, sql`, `)}) as db`);
+  const raw = (result.rows[0] as { db: Record<string, unknown> }).db;
+  const out: Record<string, unknown> = {};
+  for (const { field, table, nulls } of LISTS) {
+    if (!(field in lists)) continue;
+    const rows = (raw[field] as Row[]).map((row) => fromRow(table, row, nulls));
+    out[field] = (field === "services" || field === "professionals") && rows.length === 0 ? undefined : rows;
+  }
+  const stored = (raw.settings ?? {}) as Record<string, unknown>;
+  for (const key of settings) {
+    out[key] = stored[key] ?? (key === "schedule" ? DEFAULT_SCHEDULE : key === "marketing" ? DEFAULT_MARKETING : undefined);
+  }
+  return out as Pick<Db, Extract<K, keyof Db> | S>;
 }
 
 /**

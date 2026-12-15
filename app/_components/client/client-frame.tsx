@@ -1,8 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { getCurrentUser } from "@/app/_lib/auth";
 import { getCustomerUnreadCount } from "@/app/_lib/chat";
-import { readDb } from "@/app/_lib/db";
-import { studioOf } from "@/app/_lib/studio";
+import { getStudio } from "@/app/_lib/studio";
 import { cn } from "@/lib/utils";
 import { FlashToast } from "../flash-toast";
 import { Toaster } from "../toaster";
@@ -15,10 +14,8 @@ import { ClientTabBar } from "./tab-bar";
  * 248 px no computador. Admin e barbeiro continuam com `PanelFrame`.
  */
 export async function ClientFrame({ children }: { children: ReactNode }) {
-  const db = await readDb();
-  const studio = studioOf(db);
-  const user = await getCurrentUser();
-  const unread = user ? await getCustomerUnreadCount(user.id, db) : 0;
+  const [studio, user] = await Promise.all([getStudio(), getCurrentUser()]);
+  const unread = user ? await getCustomerUnreadCount(user.id) : 0;
 
   return (
     <div

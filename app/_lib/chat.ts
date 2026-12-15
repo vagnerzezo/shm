@@ -1,7 +1,9 @@
 import type { Scope } from "./access";
 import { roleOf } from "./auth";
 import { customersFrom, getCustomers } from "./customers";
-import { readDb, schedulePush, updateDb, type ChatMessage, type Db, type User } from "./db";
+import { and, sql } from "drizzle-orm";
+import { col, readDb, readParts, schedulePush, updateDb, type ChatMessage, type Db, type User } from "./db";
+import { messages as messagesTable } from "./db-schema";
 import { chatPushMessages } from "./push/chat-recipients";
 
 export type Conversation = {
@@ -92,7 +94,10 @@ export async function addMessage(
 }
 
 /** Total de mensagens de clientes ainda não lidas pela equipe (barbeiro: só dos clientes dele). */
-export async function getUnreadCount(scope?: Scope, preloaded?: Db) {
+export async function getUnreadCount(
+  scope?: Scope,
+  preloaded?: Pick<Db, "messages" | "users" | "reservations" | "services" | "professionals">,
+) {
   const db = preloaded ?? (await readDb());
   const allowed = scope && !scope.all ? new Set(customersFrom(db, scope, "ficha").map((c) => c.id)) : null;
   return db.messages.filter((m) => isUnread(m) && (!allowed || allowed.has(m.customerId))).length;
@@ -117,8 +122,16 @@ const isUnreadByCustomer = (m: ChatMessage, customerId: string) =>
   m.customerId === customerId && m.from === "admin" && !m.readAt;
 
 /** Mensagens do estúdio que o cliente ainda não abriu. */
-export async function getCustomerUnreadCount(customerId: string, preloaded?: Db) {
-  return (preloaded ?? (await readDb())).messages.filter((m) => isUnreadByCustomer(m, customerId)).length;
+export async function getCustomerUnreadCount(customerId: string) {
+  // Só as mensagens do estúdio ainda não lidas por este cliente.
+  const { messages } = await readParts({
+    messages: and(
+      sql`${col(messagesTable, "customerId")} = ${customerId}`,
+      sql`${col(messagesTable, "from")} = 'admin'`,
+      sql`${col(messagesTable, "readAt")} is null`,
+    )!,
+  });
+  return messages.filter((m) => isUnreadByCustomer(m, customerId)).length;
 }
 
 /** Cliente abriu a conversa: marca como lidas as mensagens do estúdio. Devolve quantas mudaram. */

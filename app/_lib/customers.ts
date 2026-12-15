@@ -37,7 +37,7 @@ export async function getCustomers(scope?: Scope, mode: "lista" | "ficha" = "lis
 }
 
 /** Igual a `getCustomers`, sobre um banco já lido. */
-export function customersFrom(db: Db, scope?: Scope, mode: "lista" | "ficha" = "lista"): CustomerSummary[] {
+export function customersFrom(db: Pick<Db, "users" | "reservations" | "services" | "professionals">, scope?: Scope, mode: "lista" | "ficha" = "lista"): CustomerSummary[] {
   const now = nowInStudio();
   const { services } = catalogOf(db);
   const getService = (id: string) => findService(services, id);

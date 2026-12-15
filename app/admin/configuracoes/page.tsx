@@ -48,10 +48,13 @@ function daysIn(c: Closure) {
 
 function ClosureItem({
   closure: c,
+  who,
   today,
   conflicts,
 }: {
   closure: Closure;
+  /** Nome do profissional do fechamento (vazio = estúdio todo). */
+  who?: string;
   today: string;
   conflicts: AgendaReservation[];
 }) {
@@ -76,7 +79,7 @@ function ClosureItem({
           <p className="text-sm text-[#5c5c5a]">
             {formatPeriod(c)} · {days} {days === 1 ? "dia" : "dias"}
           </p>
-          <p className="text-sm text-[#5c5c5a]">{c.professional ? `Só ${c.professional} não atende` : "Estúdio todo fechado"}</p>
+          <p className="text-sm text-[#5c5c5a]">{c.professionalId ? `Só ${who ?? "um profissional"} não atende` : "Estúdio todo fechado"}</p>
         </div>
         <div className="flex items-center gap-4">
           <Link href={agendaHref("semana", c.start)} className={linkButton}>
@@ -86,7 +89,7 @@ function ClosureItem({
             action={deleteClosure}
             fields={{ id: c.id }}
             title={`Reabrir “${c.reason}”?`}
-            description={`${formatPeriod(c)} volta a aceitar agendamentos${c.professional ? ` com ${c.professional}` : ""}.`}
+            description={`${formatPeriod(c)} volta a aceitar agendamentos${c.professionalId && who ? ` com ${who}` : ""}.`}
             confirmLabel="Reabrir período"
             successMessage="Período reaberto."
             tone="neutral"
@@ -137,7 +140,7 @@ export default async function ConfiguracoesPage(props: PageProps<"/admin/configu
         <SectionNav active={section} />
         <div className="flex min-w-0 flex-1 flex-col gap-4 lg:gap-5">
           {section === "agenda" && <AgendaSection />}
-          {section === "profissionais" && <ProfessionalsSection meId={me.id} meProfessional={me.professional ?? null} />}
+          {section === "profissionais" && <ProfessionalsSection meId={me.id} meProfessional={me.professionalId ?? null} />}
           {section === "equipe" && (
             <section className={card}>
               <h2 className="text-lg font-bold">Equipe e permissões</h2>
@@ -188,14 +191,14 @@ export default async function ConfiguracoesPage(props: PageProps<"/admin/configu
 async function AgendaSection() {
   const now = nowInStudio();
   const rules = await getAvailabilityRules();
-  const { professionals } = await getCatalog();
+  const { professionals, nameOf } = await getCatalog();
   const reservations = (await getAgenda(now.date)).filter((r) => !isPast(r, now));
   const active = rules.closures.filter((c) => c.end >= now.date).sort((a, b) => a.start.localeCompare(b.start));
   const finished = rules.closures.filter((c) => c.end < now.date).sort((a, b) => b.start.localeCompare(a.start));
   const conflictsOf = (c: Closure) =>
     reservations.filter(
       (r) =>
-        c.start <= r.date && r.date <= c.end && (!c.professional || r.service.professional === c.professional),
+        c.start <= r.date && r.date <= c.end && (!c.professionalId || r.service.professionalId === c.professionalId),
     );
 
   return (
@@ -213,7 +216,7 @@ async function AgendaSection() {
         <p className={cn("mt-1 mb-[18px] text-sm", muted)}>
           Férias, feriados ou folgas. Nos dias fechados nenhum horário aparece e o sistema recusa reservas.
         </p>
-        <ClosureForm today={now.date} professionals={professionals.map((p) => p.name)} />
+        <ClosureForm today={now.date} professionals={professionals.map((p) => ({ id: p.id, name: p.name }))} />
 
         {active.length === 0 ? (
           <p className={cn("mt-[18px] rounded-xl border border-dashed border-[#d6d3d1] bg-[#fafaf9] px-4 py-3.5 text-sm", muted)}>
@@ -224,7 +227,7 @@ async function AgendaSection() {
             <h3 className="mt-6 mb-3 text-[15px] font-bold">Períodos fechados</h3>
             <ul>
               {active.map((c) => (
-                <ClosureItem key={c.id} closure={c} today={now.date} conflicts={conflictsOf(c)} />
+                <ClosureItem key={c.id} closure={c} who={nameOf(c.professionalId)} today={now.date} conflicts={conflictsOf(c)} />
               ))}
             </ul>
           </>
@@ -238,7 +241,7 @@ async function AgendaSection() {
               {finished.map((c) => (
                 <li key={c.id}>
                   {c.reason} · {formatPeriod(c)}
-                  {c.professional && ` · só ${c.professional}`}
+                  {c.professionalId && ` · só ${nameOf(c.professionalId) ?? "um profissional"}`}
                 </li>
               ))}
             </ul>
@@ -251,23 +254,23 @@ async function AgendaSection() {
 
 async function ProfessionalsSection({ meId, meProfessional }: { meId: string; meProfessional: string | null }) {
   const today = nowInStudio().date;
-  const { professionals, services } = await getCatalog();
+  const { professionals, services, nameOf } = await getCatalog();
   const { reservations, users } = await readDb();
   return (
     <ProfessionalsCard
       professionals={professionals.map((p) => ({
         ...p,
         dot: colorDot(p.color),
-        services: services.filter((s) => s.professional === p.name).length,
+        services: services.filter((s) => s.professionalId === p.id).length,
         // Atendimentos futuros atribuídos a ele (inclui serviços sem profissional fixo).
-        upcoming: reservations.filter((r) => r.professional === p.name && !r.cancelledAt && r.date >= today).length,
+        upcoming: reservations.filter((r) => r.professionalId === p.id && !r.cancelledAt && r.date >= today).length,
         access: users
-          .filter((u) => u.role === "barbeiro" && u.professional === p.name)
+          .filter((u) => u.role === "barbeiro" && u.professionalId === p.id)
           .map((u) => ({ id: u.id, email: u.email })),
-        isMe: meProfessional === p.name,
-        otherAdmins: users.filter((u) => u.role === "admin" && u.id !== meId && u.professional === p.name).length,
+        isMe: meProfessional === p.id,
+        otherAdmins: users.filter((u) => u.role === "admin" && u.id !== meId && u.professionalId === p.id).length,
       }))}
-      linkedToMe={meProfessional}
+      linkedToMe={nameOf(meProfessional) ?? null}
     />
   );
 }

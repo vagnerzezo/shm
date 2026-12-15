@@ -16,7 +16,8 @@ export function studioJson(studio: StudioInfo) {
   };
 }
 
-export function userJson(user: Customer) {
+/** `professionalName`: nome do profissional ligado (ver `professionalNameOf`). */
+export function userJson(user: Customer & { professionalName?: string }) {
   return {
     id: user.id,
     name: user.name,
@@ -24,12 +25,12 @@ export function userJson(user: Customer) {
     email: user.email,
     role: user.role,
     consent: user.consent,
-    ...(user.professional && { professional: user.professional }),
+    ...(user.professionalId && { professionalId: user.professionalId, professional: user.professionalName ?? null }),
   };
 }
 
 /** Resposta de login e de cadastro. */
-export function sessionJson(session: { token: string; expiresAt: number }, user: Customer) {
+export function sessionJson(session: { token: string; expiresAt: number }, user: Customer & { professionalName?: string }) {
   return { token: session.token, expiresAt: session.expiresAt, user: userJson(user) };
 }
 
@@ -39,7 +40,8 @@ export function serviceJson(service: Service) {
     name: service.name,
     durationMinutes: service.durationMinutes,
     priceCents: service.priceCents,
-    professional: service.professional ?? null,
+    professional: service.professionalName ?? null,
+    professionalId: service.professionalId ?? null,
   };
 }
 

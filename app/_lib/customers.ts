@@ -3,7 +3,7 @@ import { roleOf } from "./roles";
 import { nowInStudio } from "./availability";
 import { readDb, type Consent, type Db } from "./db";
 import { catalogOf } from "./catalog";
-import { isCancelled, isDone, isPast, professionalOf } from "./reservations";
+import { isCancelled, isDone, isPast, professionalIdOf } from "./reservations";
 import { findService } from "./services";
 
 /** Cliente visto pelo admin, com os números das reservas dele. */
@@ -44,7 +44,7 @@ export function customersFrom(db: Db, scope?: Scope, mode: "lista" | "ficha" = "
   const mine = (r: (typeof db.reservations)[number]) => {
     if (!scope || scope.all) return true;
     const service = getService(r.serviceId);
-    return Boolean(service) && professionalOf(r, service!) === scope.professional;
+    return Boolean(service) && professionalIdOf(r, service!) === scope.professionalId;
   };
   const byUser = new Map<string, typeof db.reservations>();
   for (const r of db.reservations.filter(mine)) byUser.set(r.userId, [...(byUser.get(r.userId) ?? []), r]);

@@ -4,24 +4,28 @@ import type { ProfessionalColor, StoredProfessional, StoredService } from "./db"
 // ficam no banco e são lidos por `catalog.ts`; aqui estão só os padrões de
 // quando o banco ainda não tem catálogo salvo.
 
-export type Service = StoredService;
+/**
+ * Serviço como as telas usam: o do banco mais o nome de quem atende
+ * (`professionalName`), já resolvido pelo catálogo. Só o `professionalId` é gravado.
+ */
+export type Service = StoredService & { professionalName?: string };
 export type Professional = StoredProfessional;
 
 export const DEFAULT_SERVICES: Service[] = [
-  { id: "barba-heitor", name: "Barba com Heitor", category: "Heitor", professional: "Heitor", durationMinutes: 45, priceCents: 6000 },
-  { id: "barba-jimmy", name: "Barba com Jimmy", category: "Barbearia", professional: "Jimmy", durationMinutes: 45, priceCents: 5000 },
+  { id: "barba-heitor", name: "Barba com Heitor", category: "Heitor", professionalId: "heitor", durationMinutes: 45, priceCents: 6000 },
+  { id: "barba-jimmy", name: "Barba com Jimmy", category: "Barbearia", professionalId: "jimmy", durationMinutes: 45, priceCents: 5000 },
   { id: "barba-pigmentacao", name: "Barba I Pigmentação", category: "Barbearia", durationMinutes: 45, priceCents: 7000 },
-  { id: "corte-heitor", name: "Corte com Heitor", category: "Heitor", professional: "Heitor", durationMinutes: 45, priceCents: 7000 },
-  { id: "corte-jimmy", name: "Corte com Jimmy", category: "Barbearia", professional: "Jimmy", durationMinutes: 45, priceCents: 6500 },
-  { id: "corte-barba-heitor", name: "Corte e barba com Heitor", category: "Heitor", professional: "Heitor", durationMinutes: 75, priceCents: 12000 },
-  { id: "corte-barba-jimmy", name: "Corte e barba com Jimmy", category: "Barbearia", professional: "Jimmy", durationMinutes: 75, priceCents: 10000 },
-  { id: "corte-barba-promo-heitor", name: "Corte e barba promocional com Heitor", category: "Heitor", professional: "Heitor", durationMinutes: 75, priceCents: 10000 },
+  { id: "corte-heitor", name: "Corte com Heitor", category: "Heitor", professionalId: "heitor", durationMinutes: 45, priceCents: 7000 },
+  { id: "corte-jimmy", name: "Corte com Jimmy", category: "Barbearia", professionalId: "jimmy", durationMinutes: 45, priceCents: 6500 },
+  { id: "corte-barba-heitor", name: "Corte e barba com Heitor", category: "Heitor", professionalId: "heitor", durationMinutes: 75, priceCents: 12000 },
+  { id: "corte-barba-jimmy", name: "Corte e barba com Jimmy", category: "Barbearia", professionalId: "jimmy", durationMinutes: 75, priceCents: 10000 },
+  { id: "corte-barba-promo-heitor", name: "Corte e barba promocional com Heitor", category: "Heitor", professionalId: "heitor", durationMinutes: 75, priceCents: 10000 },
   { id: "corte-esfoliacao", name: "Corte e esfoliação facial", category: "Barbearia", durationMinutes: 75, priceCents: 10000 },
 ];
 
 export const DEFAULT_PROFESSIONALS: Professional[] = [
-  { name: "Heitor", color: "blue" },
-  { name: "Jimmy", color: "violet" },
+  { id: "heitor", name: "Heitor", color: "blue" },
+  { id: "jimmy", name: "Jimmy", color: "violet" },
 ];
 
 export const PROFESSIONAL_COLORS: { id: ProfessionalColor; label: string }[] = [
@@ -45,9 +49,17 @@ export const PROFESSIONAL_DOT: Record<ProfessionalColor, string> = {
 
 /** Cor do profissional fixo do serviço; `null` sem profissional ou se ele não está mais cadastrado. */
 export function professionalColorOf(service: Service, professionals: Professional[]): ProfessionalColor | null {
-  if (!service.professional) return null;
-  return professionals.find((p) => p.name === service.professional)?.color ?? null;
+  if (!service.professionalId) return null;
+  return professionals.find((p) => p.id === service.professionalId)?.color ?? null;
 }
+
+/** Nome do profissional pelo código, na lista dada. */
+export function professionalNameIn(professionals: Pick<Professional, "id" | "name">[], id: string | null | undefined) {
+  return id ? professionals.find((p) => p.id === id)?.name : undefined;
+}
+
+/** Profissional que ainda atende (não foi removido). */
+export const isActiveProfessional = (p: Professional) => !p.removedAt;
 
 /** Categorias na ordem em que aparecem no catálogo. */
 export function categoriesOf(services: Service[]) {

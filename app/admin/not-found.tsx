@@ -7,7 +7,7 @@ import { homeOf } from "@/app/_lib/roles";
 async function startHref() {
   const user = await getCurrentUser();
   if (!user) return "/login";
-  if (user.role === "barbeiro") return user.professional ? "/admin/agenda" : "/conta";
+  if (user.role === "barbeiro") return user.professionalId ? "/admin/agenda" : "/conta";
   return homeOf(user);
 }
 

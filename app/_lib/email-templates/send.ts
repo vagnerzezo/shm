@@ -1,4 +1,4 @@
-import { catalogOf } from "../catalog";
+import { catalogOf, type NameOf } from "../catalog";
 import { appUrl, emailProviderReady, sendEmail } from "../email";
 import { readDb, updateDb, type StoredReservation } from "../db";
 import { pushNotification } from "../notifications";
@@ -48,14 +48,18 @@ async function deliver(to: string, email: BuiltEmail, idempotencyKey: string, ki
   }
 }
 
-export function toBookingInfo(r: Pick<StoredReservation, "date" | "time" | "priceCents" | "professional">, service: Service): BookingInfo {
+export function toBookingInfo(
+  r: Pick<StoredReservation, "date" | "time" | "priceCents" | "professionalId">,
+  service: Service,
+  nameOf: NameOf,
+): BookingInfo {
   return {
     serviceName: service.name,
     date: r.date,
     time: r.time,
     durationMinutes: service.durationMinutes,
     // Quem atende nesta reserva (serviços sem profissional fixo recebem um na marcação).
-    professional: r.professional ?? service.professional,
+    professional: nameOf(r.professionalId ?? service.professionalId),
     // Preço combinado na reserva; reservas antigas usam o do catálogo.
     priceCents: r.priceCents ?? service.priceCents,
   };
@@ -79,13 +83,13 @@ export async function sendBookingConfirmedEmail(userId: string, reservationIds: 
   const db = await readDb();
   const user = db.users.find((u) => u.id === userId);
   if (!user || reservationIds.length === 0) return;
-  const { services } = catalogOf(db);
+  const { services, nameOf } = catalogOf(db);
   const bookings = db.reservations
     .filter((r) => reservationIds.includes(r.id) && r.userId === userId)
     .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))
     .flatMap((r) => {
       const service = findService(services, r.serviceId);
-      return service ? [toBookingInfo(r, service)] : [];
+      return service ? [toBookingInfo(r, service, nameOf)] : [];
     });
   if (bookings.length === 0) return;
   const email = bookingConfirmedEmail(
@@ -100,17 +104,18 @@ export async function sendBookingConfirmedEmail(userId: string, reservationIds: 
 /** Quem chama passa os dados da reserva como estavam antes de cancelar. */
 export async function sendBookingCancelledEmail(
   userId: string,
-  reservation: Pick<StoredReservation, "id" | "serviceId" | "date" | "time" | "priceCents" | "professional">,
+  reservation: Pick<StoredReservation, "id" | "serviceId" | "date" | "time" | "priceCents" | "professionalId">,
   options: { byStudio: boolean; reason?: string },
 ) {
   const db = await readDb();
   const user = db.users.find((u) => u.id === userId);
-  const service = findService(catalogOf(db).services, reservation.serviceId);
+  const { services, nameOf } = catalogOf(db);
+  const service = findService(services, reservation.serviceId);
   if (!user || !service) return;
   const email = bookingCancelledEmail(
     {
       name: user.name,
-      booking: toBookingInfo(reservation, service),
+      booking: toBookingInfo(reservation, service, nameOf),
       byStudio: options.byStudio,
       reason: options.reason,
       bookUrl: `${appUrl()}/agendamento`,
@@ -132,10 +137,11 @@ export async function sendBookingRescheduledEmail(
   const db = await readDb();
   const user = db.users.find((u) => u.id === userId);
   const r = db.reservations.find((x) => x.id === reservationId && x.userId === userId);
-  const service = r && findService(catalogOf(db).services, r.serviceId);
+  const { services, nameOf } = catalogOf(db);
+  const service = r && findService(services, r.serviceId);
   if (!user || !r || !service || r.cancelledAt) return;
   const email = bookingRescheduledEmail(
-    { name: user.name, booking: toBookingInfo(r, service), before, byStudio: options.byStudio, reservationsUrl: `${appUrl()}/reservas` },
+    { name: user.name, booking: toBookingInfo(r, service, nameOf), before, byStudio: options.byStudio, reservationsUrl: `${appUrl()}/reservas` },
     studioOf(db),
     undefined,
     db.systemEmails?.remarcacao,
@@ -148,10 +154,11 @@ export async function sendReminderEmail(userId: string, reservationId: string, n
   const db = await readDb();
   const user = db.users.find((u) => u.id === userId);
   const r = db.reservations.find((x) => x.id === reservationId && x.userId === userId);
-  const service = r && findService(catalogOf(db).services, r.serviceId);
+  const { services, nameOf } = catalogOf(db);
+  const service = r && findService(services, r.serviceId);
   if (!user || !r || !service || r.cancelledAt) return;
   const email = reminderEmail(
-    { name: user.name, booking: toBookingInfo(r, service), when: reminderWhen(r.date, now), reservationsUrl: `${appUrl()}/reservas` },
+    { name: user.name, booking: toBookingInfo(r, service, nameOf), when: reminderWhen(r.date, now), reservationsUrl: `${appUrl()}/reservas` },
     studioOf(db),
     undefined,
     db.systemEmails?.lembrete,

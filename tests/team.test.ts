@@ -22,13 +22,13 @@ describe("equipe", () => {
     const team = await getTeam();
     assert.deepEqual(team.map((m) => m.role), ["admin", "admin", "barbeiro", "barbeiro"]);
     assert.ok(!team.some((m) => m.id === cliente.id));
-    assert.deepEqual(team.find((m) => m.id === heitor.id), { id: heitor.id, name: heitor.name, email: heitor.email, role: "barbeiro", professional: "Heitor" });
+    assert.deepEqual(team.find((m) => m.id === heitor.id), { id: heitor.id, name: heitor.name, email: heitor.email, role: "barbeiro", professionalId: "heitor", professionalName: "Heitor" });
   });
 
   test("define o papel de barbeiro", async () => {
     await setTeamMember(admin.id, "admin-2", { role: "admin" });
     await updateDb((db) => {
-      db.users.find((u) => u.id === "admin-2")!.professional = "Jimmy";
+      db.users.find((u) => u.id === "admin-2")!.professionalId = "jimmy";
     });
     await setTeamMember(admin.id, "admin-2", { role: "barbeiro" });
     assert.equal((await userById("admin-2")).role, "barbeiro");
@@ -53,7 +53,7 @@ describe("equipe", () => {
   test("barbeiro que vira admin mantém o profissional", async () => {
     await setTeamMember(admin.id, heitor.id, { role: "admin" });
     const u = await userById(heitor.id);
-    assert.deepEqual([u.role, u.professional], ["admin", "Heitor"]);
+    assert.deepEqual([u.role, u.professionalId], ["admin", "heitor"]);
   });
 
   test("admin sem profissional não vira barbeiro", async () => {
@@ -62,7 +62,7 @@ describe("equipe", () => {
 
   test("admin rebaixado já entra como barbeiro na próxima página", async () => {
     await updateDb((db) => {
-      db.users.find((u) => u.id === "admin-2")!.professional = "Jimmy";
+      db.users.find((u) => u.id === "admin-2")!.professionalId = "jimmy";
     });
     const { token } = await createSessionToken("admin-2");
     await setTeamMember(admin.id, "admin-2", { role: "barbeiro" });

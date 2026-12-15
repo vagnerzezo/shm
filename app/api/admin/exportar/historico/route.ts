@@ -24,7 +24,7 @@ export async function GET(request: Request) {
       r.customer.phone,
       r.customer.email,
       r.service.name,
-      r.service.professional ?? "",
+      r.service.professionalName ?? "",
       csvMoney(r.service.priceCents),
       statusLabel[statusOf(r, now)],
       r.note ?? "",

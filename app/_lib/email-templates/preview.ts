@@ -1,5 +1,6 @@
 import { addDays, nowInStudio } from "../availability";
-import { getBookableServices } from "../catalog";
+import { getCatalog } from "../catalog";
+import { isActiveService } from "../services";
 import { appUrl } from "../email";
 import type { StudioInfo } from "../db";
 import type { ImageMode } from "./layout";
@@ -29,10 +30,11 @@ export async function buildSample(
   /** Textos a mostrar (os salvos pelo admin); sem eles, os originais. */
   custom?: Partial<EmailTexts>,
 ): Promise<BuiltEmail> {
-  const [service] = await getBookableServices();
+  const { services, nameOf } = await getCatalog();
+  const service = services.find(isActiveService);
   const date = addDays(nowInStudio().date, 1);
   const booking = service
-    ? toBookingInfo({ date, time: "10:00" }, service)
+    ? toBookingInfo({ date, time: "10:00" }, service, nameOf)
     : { serviceName: "Serviço", date, time: "10:00", durationMinutes: 60, priceCents: 0 };
 
   switch (kind) {

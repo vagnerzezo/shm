@@ -25,7 +25,7 @@ const CREDENTIALS = path.join(DIR, "contas-teste.txt");
 const accounts = [
   { name: "Cliente Teste", email: "cliente@shm.test", phone: "51900000001", role: undefined },
   { name: "Admin Teste", email: "admin@shm.test", phone: "51900000002", role: "admin" as const },
-  { name: "Heitor Teste", email: "heitor@shm.test", phone: "51900000003", role: "barbeiro" as const, professional: "Heitor" },
+  { name: "Heitor Teste", email: "heitor@shm.test", phone: "51900000003", role: "barbeiro" as const, professionalId: "heitor" },
 ];
 
 // Mesmo formato de app/_lib/auth.ts: "salt:hash" com scrypt de 64 bytes.
@@ -43,7 +43,7 @@ async function main() {
       const passwordHash = hashPassword(password);
       const existing = db.users.find((u) => u.email === account.email);
       if (existing) {
-        Object.assign(existing, { passwordHash, role: account.role, professional: account.professional });
+        Object.assign(existing, { passwordHash, role: account.role, professionalId: account.professionalId });
       } else {
         db.users.push({
           id: randomUUID(),
@@ -53,7 +53,7 @@ async function main() {
           passwordHash,
           createdAt: new Date().toISOString(),
           ...(account.role && { role: account.role }),
-          ...(account.professional && { professional: account.professional }),
+          ...(account.professionalId && { professionalId: account.professionalId }),
         });
       }
       const label = account.role === "admin" ? "Admin   " : account.role === "barbeiro" ? "Barbeiro" : "Cliente ";

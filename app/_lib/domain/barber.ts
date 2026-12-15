@@ -5,8 +5,8 @@ import { DomainError } from "../errors";
 import { normalize } from "../format";
 import { hashPassword } from "../passwords";
 import { roleOf } from "../roles";
-import { getAgenda, isCancelled, isPast, professionalOf, type AgendaReservation } from "../reservations";
-import { findService, PROFESSIONAL_COLORS } from "../services";
+import { getAgenda, isCancelled, isPast, professionalIdOf, type AgendaReservation } from "../reservations";
+import { findService, isActiveProfessional, PROFESSIONAL_COLORS } from "../services";
 import { assertPassword, normalizeEmail } from "./account";
 
 // Profissionais do cadastro e as contas ligadas a eles: o acesso do barbeiro
@@ -17,9 +17,9 @@ const invalid = (message: string, field?: string) =>
   new DomainError("validation", message, field ? { [field]: message } : undefined);
 const notAllowed = () => new DomainError("forbidden", "Essa conta não é de barbeiro.");
 
-/** Cria a conta do barbeiro ligada a um profissional. Telefone fica vazio. Devolve o id. */
+/** Cria a conta do barbeiro ligada a um profissional (pelo código). Telefone fica vazio. Devolve o id. */
 export async function createBarberAccess(input: {
-  professional: string;
+  professionalId: string;
   name: string;
   email: string;
   password: string;
@@ -31,8 +31,8 @@ export async function createBarberAccess(input: {
   assertPassword(input.password);
   const passwordHash = await hashPassword(input.password);
   return updateDb((db) => {
-    if (!catalogOf(db).professionals.some((p) => p.name === input.professional)) {
-      throw invalid("Profissional não encontrado.", "professional");
+    if (!catalogOf(db).professionals.some((p) => p.id === input.professionalId)) {
+      throw invalid("Profissional não encontrado.", "professionalId");
     }
     if (db.users.some((u) => u.email === email)) {
       const message = "Já existe uma conta com esse e-mail.";
@@ -46,7 +46,7 @@ export async function createBarberAccess(input: {
       passwordHash,
       createdAt: new Date().toISOString(),
       role: "barbeiro",
-      professional: input.professional,
+      professionalId: input.professionalId,
     };
     db.users.push(user);
     return user.id;
@@ -54,18 +54,18 @@ export async function createBarberAccess(input: {
 }
 
 /** Liga (ou desliga, com `null`) a conta de um admin a um profissional. */
-export async function linkAdminToProfessional(adminId: string, professional: string | null): Promise<void> {
+export async function linkAdminToProfessional(adminId: string, professionalId: string | null): Promise<void> {
   await updateDb((db) => {
     const admin = db.users.find((u) => u.id === adminId);
     if (!admin || roleOf(admin) !== "admin") throw new DomainError("forbidden", "Só a conta de admin pode ser ligada assim.");
-    if (professional === null) {
-      delete admin.professional;
+    if (professionalId === null) {
+      delete admin.professionalId;
       return;
     }
-    if (!catalogOf(db).professionals.some((p) => p.name === professional)) {
-      throw invalid("Profissional não encontrado.", "professional");
+    if (!catalogOf(db).professionals.some((p) => p.id === professionalId)) {
+      throw invalid("Profissional não encontrado.", "professionalId");
     }
-    admin.professional = professional;
+    admin.professionalId = professionalId;
   });
 }
 
@@ -90,54 +90,66 @@ export async function setBarberPassword(userId: string, password: unknown): Prom
   });
 }
 
+/** Código novo a partir do nome ("João Paulo" -> "joao-paulo"), sem repetir nenhum já usado (nem de removidos). */
+function newProfessionalId(name: string, taken: { id: string }[]): string {
+  const base = normalize(name).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "profissional";
+  let id = base;
+  for (let n = 2; taken.some((p) => p.id === id); n++) id = `${base}-${n}`;
+  return id;
+}
+
 /**
- * Adiciona ou altera um profissional. Renomear leva junto os serviços, os
- * períodos fechados, as reservas, as contas ligadas a ele e os avisos do sino.
+ * Adiciona (sem `id`) ou altera um profissional. Renomear troca só o nome: o
+ * código fica, e é ele que os serviços, reservas, contas e avisos guardam.
+ * Devolve o código.
  */
-export async function saveProfessional(input: { original?: string; name: string; color: ProfessionalColor }): Promise<void> {
+export async function saveProfessional(input: { id?: string; name: string; color: ProfessionalColor }): Promise<string> {
   const name = String(input.name ?? "").trim();
-  const original = input.original || undefined;
+  const id = input.id || undefined;
   if (name.length < 2 || name.length > 40) throw invalid("Dê um nome de 2 a 40 caracteres.", "name");
   if (!PROFESSIONAL_COLORS.some((c) => c.id === input.color)) throw invalid("Escolha uma cor.", "color");
-  await updateDb((db) => {
-    const { services, professionals } = ensureCatalog(db);
-    if (professionals.some((p) => p.name !== original && normalize(p.name) === normalize(name))) {
+  return updateDb((db) => {
+    const { professionals } = ensureCatalog(db);
+    const active = professionals.filter(isActiveProfessional);
+    if (active.some((p) => p.id !== id && normalize(p.name) === normalize(name))) {
       throw invalid("Já existe um profissional com esse nome.", "name");
     }
-    if (!original) {
-      professionals.push({ name, color: input.color });
-      return;
+    if (!id) {
+      const created = { id: newProfessionalId(name, professionals), name, color: input.color };
+      professionals.push(created);
+      return created.id;
     }
-    const current = professionals.find((p) => p.name === original);
+    const current = active.find((p) => p.id === id);
     if (!current) throw new DomainError("not_found", "Profissional não encontrado.");
     current.name = name;
     current.color = input.color;
-    if (original === name) return;
-    for (const s of services) if (s.professional === original) s.professional = name;
-    for (const c of db.closures) if (c.professional === original) c.professional = name;
-    for (const r of db.reservations) if (r.professional === original) r.professional = name;
-    for (const u of db.users) if (u.professional === original) u.professional = name;
-    for (const n of db.notifications) if (n.professional === original) n.professional = name;
+    return current.id;
   });
 }
 
-/** Remove o profissional. Recusa se tiver serviços, horários futuros ou conta ligada. */
-export async function removeProfessional(name: string): Promise<void> {
+/**
+ * Remove o profissional do cadastro. Recusa se tiver serviços, horários
+ * futuros ou conta ligada. Fica no banco marcado como removido, para o
+ * histórico continuar mostrando o nome.
+ */
+export async function removeProfessional(id: string): Promise<void> {
   await updateDb((db) => {
     const { services, professionals } = ensureCatalog(db);
-    if (services.some((s) => s.professional === name)) throw invalid("Mova ou exclua os serviços dele antes.");
+    const current = professionals.find((p) => p.id === id && isActiveProfessional(p));
+    if (!current) throw new DomainError("not_found", "Profissional não encontrado.");
+    if (services.some((s) => s.professionalId === id)) throw invalid("Mova ou exclua os serviços dele antes.");
     const today = nowInStudio().date;
-    if (db.reservations.some((r) => r.professional === name && !r.cancelledAt && r.date >= today)) {
+    if (db.reservations.some((r) => r.professionalId === id && !r.cancelledAt && r.date >= today)) {
       throw invalid("Remarque ou cancele os horários dele antes.");
     }
-    if (db.users.some((u) => u.professional === name)) throw invalid("Remova o acesso ligado a ele antes.");
-    db.professionals = professionals.filter((p) => p.name !== name);
+    if (db.users.some((u) => u.professionalId === id)) throw invalid("Remova o acesso ligado a ele antes.");
+    current.removedAt = new Date().toISOString();
   });
 }
 
 /** Horários do profissional entre `from` e `to` (inclusive), sem os cancelados, em ordem. */
-export async function getBarberAgenda(professional: string, from: string, to: string): Promise<AgendaReservation[]> {
-  return (await getAgenda(from, to)).filter((r) => r.service.professional === professional);
+export async function getBarberAgenda(professionalId: string, from: string, to: string): Promise<AgendaReservation[]> {
+  return (await getAgenda(from, to)).filter((r) => r.service.professionalId === professionalId);
 }
 
 const ATTENDANCE: (Attendance | null)[] = ["compareceu", "faltou", null];
@@ -148,7 +160,7 @@ const ATTENDANCE: (Attendance | null)[] = ["compareceu", "faltou", null];
  * `not_found`, sem confirmar que existem). Só depois do horário.
  */
 export async function setAttendanceFor(
-  actor: { role: Role; professional?: string },
+  actor: { role: Role; professionalId?: string },
   id: string,
   attendance: Attendance | null,
 ): Promise<void> {
@@ -161,7 +173,7 @@ export async function setAttendanceFor(
       if (!res) return false;
       if (actor.role === "admin") return true;
       const service = findService(catalogOf(db).services, res.serviceId);
-      return Boolean(actor.professional) && professionalOf(res, service) === actor.professional;
+      return Boolean(actor.professionalId) && professionalIdOf(res, service) === actor.professionalId;
     };
     if (!r || !mine(r)) throw new DomainError("not_found", "Reserva não encontrada.");
     if (isCancelled(r)) throw invalid("Essa reserva foi cancelada.");

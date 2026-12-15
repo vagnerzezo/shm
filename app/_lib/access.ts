@@ -7,7 +7,7 @@ import type { BarberMenu, Customer } from "./roles";
 // Sem dependência do Next, para servir a testes e ações.
 
 /** De quais dados: todos (admin) ou só os do profissional e da conta do barbeiro. */
-export type Scope = { all: true } | { all: false; professional: string; userId: string };
+export type Scope = { all: true } | { all: false; professionalId: string; userId: string };
 
 /**
  * A pessoa pode abrir este menu do painel? Todo barbeiro com profissional tem
@@ -16,14 +16,14 @@ export type Scope = { all: true } | { all: false; professional: string; userId: 
 export function canOpen(user: Customer | null, menu: BarberMenu): boolean {
   if (!user) return false;
   if (user.role === "admin") return true;
-  return user.role === "barbeiro" && Boolean(user.professional) && menu !== "inicio";
+  return user.role === "barbeiro" && Boolean(user.professionalId) && menu !== "inicio";
 }
 
 /** Escopo dos dados de quem já pode abrir algum menu. Cliente ou barbeiro sem profissional: `forbidden`. */
 export function scopeOf(user: Customer): Scope {
   if (user.role === "admin") return { all: true };
-  if (user.role === "barbeiro" && user.professional) {
-    return { all: false, professional: user.professional, userId: user.id };
+  if (user.role === "barbeiro" && user.professionalId) {
+    return { all: false, professionalId: user.professionalId, userId: user.id };
   }
   throw new DomainError("forbidden", "Sem permissão.");
 }
@@ -43,6 +43,6 @@ export function profileForScope<P extends { email: string; consent: unknown }>(
 }
 
 /** Dias fechados que a pessoa vê: admin, todos; barbeiro, os do estúdio todo e os dele. */
-export function closuresFor<C extends { professional?: string }>(closures: C[], scope: Scope): C[] {
-  return scope.all ? closures : closures.filter((c) => !c.professional || c.professional === scope.professional);
+export function closuresFor<C extends { professionalId?: string }>(closures: C[], scope: Scope): C[] {
+  return scope.all ? closures : closures.filter((c) => !c.professionalId || c.professionalId === scope.professionalId);
 }

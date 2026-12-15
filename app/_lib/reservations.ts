@@ -1,6 +1,6 @@
 import { freeProfessionals, nowInStudio, pickProfessional, toMinutes, type AvailabilityRules, type Busy } from "./availability";
 import type { Scope } from "./access";
-import { catalogOf } from "./catalog";
+import { catalogOf, type NameOf } from "./catalog";
 import { readDb, updateDb, type Db, type Role, type StoredReservation } from "./db";
 import { pushReservationNotice } from "./notifications";
 import { findService, type Service } from "./services";
@@ -14,20 +14,20 @@ export type AgendaReservation = Reservation & {
 
 export const isCancelled = (r: Pick<StoredReservation, "cancelledAt">) => Boolean(r.cancelledAt);
 
-/** Quem atende a reserva. `null`: reserva antiga de serviço sem profissional fixo. */
-export function professionalOf(r: Pick<StoredReservation, "professional">, service: Pick<Service, "professional"> | undefined) {
-  return r.professional ?? service?.professional ?? null;
+/** Código de quem atende a reserva. `null`: reserva antiga de serviço sem profissional fixo. */
+export function professionalIdOf(r: Pick<StoredReservation, "professionalId">, service: Pick<Service, "professionalId"> | undefined) {
+  return r.professionalId ?? service?.professionalId ?? null;
 }
 
 /** Reservas ativas do cliente (sem as canceladas), em ordem cronológica. */
 export async function getReservations(userId: string): Promise<Reservation[]> {
   const db = await readDb();
-  const { services } = catalogOf(db);
+  const { services, nameOf } = catalogOf(db);
   return db.reservations
     .filter((r) => r.userId === userId && !isCancelled(r))
     .flatMap((r) => {
       const service = findService(services, r.serviceId);
-      return service ? [{ ...r, service: asBooked(service, r) }] : [];
+      return service ? [{ ...r, service: asBooked(service, r, nameOf) }] : [];
     })
     .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
 }
@@ -36,9 +36,9 @@ export async function getReservations(userId: string): Promise<Reservation[]> {
  * O serviço como foi marcado nesta reserva: com o preço cobrado (o do catálogo
  * pode ter mudado depois) e com o profissional que atende.
  */
-function asBooked(service: Service, r: StoredReservation): Service {
-  const professional = professionalOf(r, service) ?? undefined;
-  return { ...service, priceCents: r.priceCents ?? service.priceCents, professional };
+function asBooked(service: Service, r: StoredReservation, nameOf: NameOf): Service {
+  const professionalId = professionalIdOf(r, service) ?? undefined;
+  return { ...service, priceCents: r.priceCents ?? service.priceCents, professionalId, professionalName: nameOf(professionalId) };
 }
 
 export function isPast(r: { date: string; time: string }, now: { date: string; minutes: number }) {
@@ -62,7 +62,7 @@ export function statusOf(r: StatusFields, now: { date: string; minutes: number }
 
 /** A reserva é do profissional do escopo (admin: sempre). */
 export function inScope(db: Db, r: StoredReservation, scope: Scope): boolean {
-  return scope.all || professionalOf(r, findService(catalogOf(db).services, r.serviceId)) === scope.professional;
+  return scope.all || professionalIdOf(r, findService(catalogOf(db).services, r.serviceId)) === scope.professionalId;
 }
 
 /**
@@ -104,7 +104,7 @@ export function agendaFrom(
   to = "9999-12-31",
   { includeCancelled = false, scope }: { includeCancelled?: boolean; scope?: Scope } = {},
 ): AgendaReservation[] {
-  const { services } = catalogOf(db);
+  const { services, nameOf } = catalogOf(db);
   const users = new Map(db.users.map((u) => [u.id, u]));
   return db.reservations
     .filter((r) => r.date >= from && r.date <= to && (includeCancelled || !isCancelled(r)))
@@ -112,9 +112,9 @@ export function agendaFrom(
       const service = findService(services, r.serviceId);
       const user = users.get(r.userId);
       if (!service || !user) return [];
-      if (scope && !scope.all && professionalOf(r, service) !== scope.professional) return [];
+      if (scope && !scope.all && professionalIdOf(r, service) !== scope.professionalId) return [];
       const customer = { id: user.id, name: user.name, phone: user.phone, email: user.email };
-      return [{ ...r, service: asBooked(service, r), customer }];
+      return [{ ...r, service: asBooked(service, r, nameOf), customer }];
     })
     .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
 }
@@ -136,7 +136,7 @@ export function busyFrom(
     if (!service) return [];
     const start = toMinutes(r.time);
     const slot = { date: r.date, start, end: start + service.durationMinutes };
-    return [r.userId === ownerId ? slot : { ...slot, professional: professionalOf(r, service) }];
+    return [r.userId === ownerId ? slot : { ...slot, professionalId: professionalIdOf(r, service) }];
   });
 }
 
@@ -153,7 +153,7 @@ export async function getBookingBusy(userId?: string, ignoreId?: string): Promis
  */
 export function keepOrPick(
   current: string | undefined,
-  service: Pick<Service, "professional" | "durationMinutes">,
+  service: Pick<Service, "professionalId" | "durationMinutes">,
   date: string,
   time: string,
   busy: Busy[],

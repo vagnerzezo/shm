@@ -29,8 +29,8 @@ describe("marcação", () => {
     const [id] = await bookForCustomer(cliente.id, [item("corte-heitor", "10:00")], "  chegar cedo ");
     const r = (await readDb()).reservations.find((r) => r.id === id)!;
     assert.deepEqual(
-      { userId: r.userId, professional: r.professional, priceCents: r.priceCents, note: r.note, date: r.date, time: r.time },
-      { userId: cliente.id, professional: "Heitor", priceCents: 7000, note: "chegar cedo", date: DAY, time: "10:00" },
+      { userId: r.userId, professionalId: r.professionalId, priceCents: r.priceCents, note: r.note, date: r.date, time: r.time },
+      { userId: cliente.id, professionalId: "heitor", priceCents: 7000, note: "chegar cedo", date: DAY, time: "10:00" },
     );
   });
 
@@ -50,8 +50,8 @@ describe("marcação", () => {
       bookForCustomer(cliente.id, [item("barba-pigmentacao", "10:00")]),
       bookForCustomer(cliente2.id, [item("barba-pigmentacao", "10:00")]),
     ]);
-    const pros = (await active()).map((r) => r.professional).sort();
-    assert.deepEqual(pros, ["Heitor", "Jimmy"]);
+    const pros = (await active()).map((r) => r.professionalId).sort();
+    assert.deepEqual(pros, ["heitor", "jimmy"]);
     await assert.rejects(bookForCustomer(cliente3.id, [item("barba-pigmentacao", "10:00")]), rejectsWith("slot_unavailable"));
   });
 
@@ -112,7 +112,7 @@ describe("marcação", () => {
     assert.equal(before.time, "10:00");
     assert.equal(serviceName, "Corte com Heitor");
     const r = (await readDb()).reservations.find((r) => r.id === id)!;
-    assert.deepEqual([r.date, r.time, r.professional], [OTHER_DAY, "15:00", "Heitor"]);
+    assert.deepEqual([r.date, r.time, r.professionalId], [OTHER_DAY, "15:00", "heitor"]);
   });
 
   test("remarcar grava o aviso no chat junto", async () => {
@@ -183,7 +183,7 @@ describe("marcação", () => {
   test("admin marca para o cliente, inclusive em data passada", async () => {
     const id = await bookByAdmin({ customerId: cliente.id, serviceId: "corte-heitor", date: "2026-01-06", time: "10:00", note: "ligou" });
     const r = (await readDb()).reservations.find((r) => r.id === id)!;
-    assert.deepEqual([r.createdBy, r.professional, r.note, r.priceCents], ["admin", "Heitor", "ligou", 7000]);
+    assert.deepEqual([r.createdBy, r.professionalId, r.note, r.priceCents], ["admin", "heitor", "ligou", 7000]);
   });
 
   test("admin não marca em cima de outro horário do mesmo profissional", async () => {
@@ -223,7 +223,7 @@ describe("marcação", () => {
 
 describe("reservas do painel com escopo de barbeiro", () => {
   beforeEach(resetTestDb);
-  const heitor: Scope = { all: false, professional: "Heitor", userId: USERS.heitor.id };
+  const heitor: Scope = { all: false, professionalId: "heitor", userId: USERS.heitor.id };
   const byAdmin = (serviceId: string, time: string) => ({ customerId: cliente.id, serviceId, date: DAY, time });
 
   test("barbeiro não marca serviço fixo de outro profissional", async () => {
@@ -235,7 +235,7 @@ describe("reservas do painel com escopo de barbeiro", () => {
     // Heitor com mais atendimentos no dia: sem escopo, o sistema escolheria o Jimmy.
     await bookForCustomer(cliente2.id, [item("corte-heitor", "15:00")]);
     const id = await bookByAdmin(byAdmin("barba-pigmentacao", "10:00"), heitor);
-    assert.equal((await readDb()).reservations.find((r) => r.id === id)!.professional, "Heitor");
+    assert.equal((await readDb()).reservations.find((r) => r.id === id)!.professionalId, "heitor");
   });
 
   test("serviço sem fixo com ele ocupado é recusado, mesmo com outro livre", async () => {

@@ -92,8 +92,8 @@ describe("inscrições de aparelhos", () => {
 
 const base = { phone: "", consent: undefined };
 const admin = toCustomer({ ...base, id: "adm", name: "Admin", email: "a@shm.test", role: "admin" });
-const hei = toCustomer({ ...base, id: "hei", name: "Heitor", email: "h@shm.test", role: "barbeiro", professional: "Heitor" });
-const jim = toCustomer({ ...base, id: "jim", name: "Jimmy", email: "j@shm.test", role: "barbeiro", professional: "Jimmy" });
+const hei = toCustomer({ ...base, id: "hei", name: "Heitor", email: "h@shm.test", role: "barbeiro", professionalId: "heitor" });
+const jim = toCustomer({ ...base, id: "jim", name: "Jimmy", email: "j@shm.test", role: "barbeiro", professionalId: "jimmy" });
 const cli = toCustomer({ ...base, id: "cli", name: "Ana", email: "c@shm.test" });
 const notice = (over: Partial<Notification>): Notification => ({
   id: crypto.randomUUID(),
@@ -102,7 +102,7 @@ const notice = (over: Partial<Notification>): Notification => ({
   text: "Ana marcou Corte · 27/11 10:00",
   reservationId: "r1",
   date: "2026-11-27",
-  professional: "Heitor",
+  professionalId: "heitor",
   actorId: "cli",
   ...over,
 });
@@ -128,13 +128,13 @@ describe("quem recebe no celular", () => {
   });
 
   test("remarcação que troca de profissional: um envio por pessoa", () => {
-    const a = notice({ kind: "reserva_remarcada", professional: "Jimmy" });
-    const b = notice({ kind: "reserva_remarcada", professional: "Heitor" });
+    const a = notice({ kind: "reserva_remarcada", professionalId: "jimmy" });
+    const b = notice({ kind: "reserva_remarcada", professionalId: "heitor" });
     assert.deepEqual(who(pushMessagesFor([a, b], [admin, hei, jim])), ["adm", "hei", "jim"]);
   });
 
   test("admin que atende marcando na própria agenda não recebe", () => {
-    const adminHeitor = toCustomer({ ...base, id: "adm", name: "Admin", email: "a@shm.test", role: "admin", professional: "Heitor" });
+    const adminHeitor = toCustomer({ ...base, id: "adm", name: "Admin", email: "a@shm.test", role: "admin", professionalId: "heitor" });
     assert.deepEqual(who(pushMessagesFor([notice({ actorId: "adm" })], [adminHeitor, hei])), ["hei"]);
     assert.deepEqual(who(pushMessagesFor([notice({})], [adminHeitor])), ["adm"]);
   });

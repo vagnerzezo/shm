@@ -73,8 +73,8 @@ export async function resetTestDb() {
         passwordHash,
         createdAt: "2026-01-01T12:00:00.000Z",
         ...(key === "admin" && { role: "admin" as const }),
-        ...(key === "heitor" && { role: "barbeiro" as const, professional: "Heitor" }),
-        ...(key === "jimmy" && { role: "barbeiro" as const, professional: "Jimmy" }),
+        ...(key === "heitor" && { role: "barbeiro" as const, professionalId: "heitor" }),
+        ...(key === "jimmy" && { role: "barbeiro" as const, professionalId: "jimmy" }),
       });
     }
     db.services = DEFAULT_SERVICES.map((s) => ({ ...s }));
@@ -95,8 +95,8 @@ export async function seedAgenda() {
   const base = { userId: USERS.cliente3.id, date: yesterday, time: "10:00" };
   await updateDb((db) => {
     db.reservations.push(
-      { ...base, id: "seed-heitor", serviceId: "corte-heitor", professional: "Heitor", priceCents: 7000, note: "Semente da coleção" },
-      { ...base, id: "seed-jimmy", serviceId: "corte-jimmy", professional: "Jimmy", priceCents: 6500 },
+      { ...base, id: "seed-heitor", serviceId: "corte-heitor", professionalId: "heitor", priceCents: 7000, note: "Semente da coleção" },
+      { ...base, id: "seed-jimmy", serviceId: "corte-jimmy", professionalId: "jimmy", priceCents: 6500 },
     );
   });
 }

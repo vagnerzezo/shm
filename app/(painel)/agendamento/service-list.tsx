@@ -25,7 +25,7 @@ function Who({ service, professionals }: { service: Service; professionals: Prof
   return (
     <span className="flex min-w-0 items-center gap-1.5">
       <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", color ? PROFESSIONAL_DOT[color] : "bg-[#78716c]")} />
-      <span className="truncate">{service.professional ?? "Qualquer profissional"}</span>
+      <span className="truncate">{service.professionalName ?? "Qualquer profissional"}</span>
     </span>
   );
 }

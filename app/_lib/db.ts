@@ -33,10 +33,10 @@ export type User = {
   /** Código do link "deixar de receber" dos e-mails de marketing. */
   unsubscribeToken?: string;
   /**
-   * Profissional do cadastro ligado à conta. Obrigatório para `barbeiro`; num
+   * Código do profissional ligado à conta. Obrigatório para `barbeiro`; num
    * admin, dá acesso também à agenda desse profissional.
    */
-  professional?: string;
+  professionalId?: string;
   /** Até quando viu o sino de notificações. */
   notificationsSeenAt?: string;
   /** Avisos do sino lidos um a um (clicados) depois de `notificationsSeenAt`: chaves "id|horário". */
@@ -71,13 +71,13 @@ export type ScheduleSettings = {
   minNoticeMinutes: number;
 };
 
-/** Período sem atendimento (férias, feriado...). `professional` ausente = estúdio todo. */
+/** Período sem atendimento (férias, feriado...). `professionalId` ausente = estúdio todo. */
 export type Closure = {
   id: string;
   /** AAAA-MM-DD, inclusive. */
   start: string;
   end: string;
-  professional?: string;
+  professionalId?: string;
   reason: string;
   createdAt: string;
 };
@@ -164,10 +164,10 @@ export type StoredReservation = {
   /** Reserva criada pelo estúdio (cliente ligou ou chegou sem marcar). */
   createdBy?: "admin";
   /**
-   * Quem atende. Gravado na marcação; nos serviços sem profissional fixo, é o
-   * escolhido entre os livres. Ausente em reservas antigas: vale o do serviço.
+   * Código de quem atende. Gravado na marcação; nos serviços sem profissional
+   * fixo, é o escolhido entre os livres. Ausente em reservas antigas: vale o do serviço.
    */
-  professional?: string;
+  professionalId?: string;
   /** Cancelada: sai da agenda e libera o horário, mas fica no histórico. */
   cancelledAt?: string;
   cancelledBy?: Role;
@@ -181,8 +181,8 @@ export type StoredService = {
   id: string;
   name: string;
   category: string;
-  /** Nome do profissional; ausente = qualquer profissional do estúdio. */
-  professional?: string;
+  /** Código do profissional; ausente = qualquer profissional do estúdio. */
+  professionalId?: string;
   durationMinutes: number;
   priceCents: number;
   /** Inativo some do agendamento, mas continua nas reservas antigas. */
@@ -191,7 +191,12 @@ export type StoredService = {
 
 export type ProfessionalColor = "blue" | "violet" | "emerald" | "amber" | "rose" | "cyan";
 
-export type StoredProfessional = { name: string; color: ProfessionalColor };
+/**
+ * Profissional do estúdio. O `id` nunca muda (renomear troca só o `name`) e é
+ * o que as outras tabelas guardam. Removido fica no banco com `removedAt`, para
+ * o histórico continuar mostrando o nome; some das listas e do agendamento.
+ */
+export type StoredProfessional = { id: string; name: string; color: ProfessionalColor; removedAt?: string };
 
 /** Dados do estúdio exibidos no painel e nos e-mails. */
 export type StudioInfo = {
@@ -229,13 +234,13 @@ export type NotificationKind =
   | "falha_marketing"
   | "falha_email";
 
-/** Aviso do sino. `actorId`: quem fez (nunca é avisado). `professional`: de quem é a reserva ou o fechamento. */
+/** Aviso do sino. `actorId`: quem fez (nunca é avisado). `professionalId`: de quem é a reserva ou o fechamento. */
 export type Notification = {
   id: string;
   kind: NotificationKind;
   at: string;
   actorId?: string;
-  professional?: string;
+  professionalId?: string;
   customerId?: string;
   reservationId?: string;
   date?: string;
@@ -298,7 +303,7 @@ const LISTS: { field: ListField; table: PgTable; key: string; nulls?: string[] }
   { field: "sessions", table: t.sessions, key: "token" },
   { field: "passwordResets", table: t.passwordResets, key: "tokenHash" },
   { field: "services", table: t.services, key: "id" },
-  { field: "professionals", table: t.professionals, key: "name" },
+  { field: "professionals", table: t.professionals, key: "id" },
   { field: "reservations", table: t.reservations, key: "id" },
   { field: "messages", table: t.messages, key: "id" },
   { field: "templates", table: t.templates, key: "id" },

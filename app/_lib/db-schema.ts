@@ -22,7 +22,8 @@ export const users = pgTable("users", {
   adminNote: text(),
   disabledAt: ts(),
   unsubscribeToken: text().unique(),
-  professional: text(),
+  /** Código do profissional ligado (`professionals.id`). */
+  professionalId: text(),
   menus: jsonb(),
   createdBy: text(),
   /** Até quando a pessoa já viu o sino de notificações. */
@@ -54,16 +55,23 @@ export const services = pgTable("services", {
   id: text().primaryKey(),
   name: text().notNull(),
   category: text().notNull(),
-  professional: text(),
+  professionalId: text(),
   durationMinutes: integer().notNull(),
   priceCents: integer().notNull(),
   active: boolean(),
 });
 
+/**
+ * O `id` não muda ao renomear; as outras tabelas guardam o `id` em
+ * `professional_id`. As colunas antigas `professional` (com o nome) ficaram no
+ * banco sem uso desde a migração 0011 e saem numa migração seguinte.
+ */
 export const professionals = pgTable("professionals", {
   seq: seq(),
-  name: text().primaryKey(),
+  id: text().primaryKey(),
+  name: text().notNull(),
   color: text().notNull(),
+  removedAt: ts(),
 });
 
 export const reservations = pgTable(
@@ -80,7 +88,7 @@ export const reservations = pgTable(
     attendance: text(),
     priceCents: integer(),
     createdBy: text(),
-    professional: text(),
+    professionalId: text(),
     cancelledAt: ts(),
     cancelledBy: text(),
     cancelReason: text(),
@@ -161,7 +169,7 @@ export const closures = pgTable("closures", {
   id: text().primaryKey(),
   start: day().notNull(),
   end: day().notNull(),
-  professional: text(),
+  professionalId: text(),
   reason: text().notNull(),
   createdAt: ts().notNull(),
 });
@@ -206,7 +214,7 @@ export const notifications = pgTable(
     kind: text().notNull(),
     at: ts().notNull(),
     actorId: text(),
-    professional: text(),
+    professionalId: text(),
     customerId: text(),
     reservationId: text(),
     date: day(),

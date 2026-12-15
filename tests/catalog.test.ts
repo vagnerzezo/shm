@@ -37,7 +37,7 @@ describe("catálogo e horários livres", () => {
     assert.equal(all.length, 8);
     assert.ok(!all.some((s) => s.id === "barba-jimmy"));
     assert.deepEqual(all.find((s) => s.id === "corte-esfoliacao"), {
-      id: "corte-esfoliacao", name: "Corte e esfoliação facial", durationMinutes: 75, priceCents: 10000, professional: null,
+      id: "corte-esfoliacao", name: "Corte e esfoliação facial", durationMinutes: 75, priceCents: 10000, professional: null, professionalId: null,
     });
     assert.equal(all.find((s) => s.id === "corte-heitor")!.professional, "Heitor");
   });

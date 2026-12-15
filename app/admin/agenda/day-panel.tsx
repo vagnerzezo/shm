@@ -101,8 +101,8 @@ export function Details({
 }) {
   const status = statusOf(r, now);
   const row = "flex items-center gap-3 px-3.5 py-3 text-[15px]";
-  const pro = r.service.professional;
-  const color = professionals.find((p) => p.name === pro)?.color;
+  const pro = r.service.professionalName;
+  const color = professionals.find((p) => p.id === r.service.professionalId)?.color;
   const tile =
     "flex h-16 flex-col items-center justify-center gap-1 rounded-[14px] bg-[#f5f5f4] text-xs font-semibold transition hover:bg-[#e7e5e4]";
   return (

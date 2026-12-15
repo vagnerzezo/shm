@@ -8,7 +8,7 @@ process.loadEnvFile(".env");
 
 async function main() {
   const file = process.argv[2] ?? ".data/db.json";
-  const json = JSON.parse(readFileSync(file, "utf8"));
+  const json = withProfessionalIds(JSON.parse(readFileSync(file, "utf8")));
   const { readDb, updateDb } = await import("../app/_lib/db");
   const { DEFAULT_PROFESSIONALS, DEFAULT_SERVICES } = await import("../app/_lib/services");
 
@@ -48,6 +48,29 @@ async function main() {
   console.log(`Importado de ${file}.\n${counts.join("\n")}`);
   if (skipped.length) console.log(`Ignorados por apontarem para cliente inexistente: ${skipped.join(", ")}`);
   process.exit(0);
+}
+
+type Legacy = Record<string, unknown> & { professionals?: { name: string; id?: string }[] };
+
+/**
+ * O JSON antigo guardava o nome do profissional em cada registro. Aqui cada
+ * nome ganha o código (nome sem acento, em minúsculas e com hífens, como na
+ * migração 0011) e os registros passam a guardar o código em `professionalId`.
+ */
+function withProfessionalIds(json: Legacy): ReturnType<typeof JSON.parse> {
+  const slug = (name: string) =>
+    name.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) ||
+    "profissional";
+  const idOf = (name: unknown) => (typeof name === "string" && name ? slug(name) : undefined);
+  const convert = (list: unknown) =>
+    Array.isArray(list)
+      ? list.map(({ professional, ...rest }) => ({ ...rest, ...(idOf(professional) && { professionalId: idOf(professional) }) }))
+      : list;
+  return {
+    ...json,
+    professionals: json.professionals?.map((p) => ({ ...p, id: p.id ?? slug(p.name) })),
+    ...Object.fromEntries(["users", "services", "reservations", "closures", "notifications"].map((k) => [k, convert(json[k])])),
+  };
 }
 
 main().catch((error) => {

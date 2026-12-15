@@ -51,7 +51,9 @@ export default async function AgendaPage(props: PageProps<"/admin/agenda">) {
   const allRules = await getAvailabilityRules();
   const rules = { ...allRules, closures: closuresFor(allRules.closures, scope) };
   // Barbeiro vê só a própria coluna e a própria legenda.
-  const professionals = (await getCatalog()).professionals.filter((p) => scope.all || p.name === scope.professional);
+  const catalog = await getCatalog();
+  const professionals = catalog.professionals.filter((p) => scope.all || p.id === scope.professionalId);
+  const myName = scope.all ? "" : (catalog.nameOf(scope.professionalId) ?? "Profissional");
   const legend = legendOf(professionals);
   const inRange = reservations.filter((r) => r.date >= range.from && r.date <= range.to);
   const dayReservations = reservations.filter((r) => r.date === date);
@@ -63,7 +65,7 @@ export default async function AgendaPage(props: PageProps<"/admin/agenda">) {
       {!visao && <MobileDefaultView date={date} />}
       <div className="max-lg:hidden">
         <PanelHeader actions={<Legend items={legend} className="mr-2" />}>
-          <PageTitle title={title} description={scope.all ? "Reservas de todos os clientes." : `Reservas com ${scope.professional}.`} />
+          <PageTitle title={title} description={scope.all ? "Reservas de todos os clientes." : `Reservas com ${myName}.`} />
         </PanelHeader>
       </div>
 
@@ -73,7 +75,7 @@ export default async function AgendaPage(props: PageProps<"/admin/agenda">) {
           date={date}
           today={now.date}
           count={inRange.length}
-          who={scope.all ? "Todos os profissionais" : scope.professional!}
+          who={scope.all ? "Todos os profissionais" : myName}
           busyDays={new Set(reservations.map((r) => r.date))}
         />
 

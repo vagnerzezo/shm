@@ -93,12 +93,12 @@ export async function sendPush(notices: Notification[]): Promise<void> {
       phone: usersTable.phone,
       email: usersTable.email,
       role: usersTable.role,
-      professional: usersTable.professional,
+      professionalId: usersTable.professionalId,
       disabledAt: usersTable.disabledAt,
     })
     .from(usersTable);
   const users = rows.map((u) => ({
-    ...toCustomer({ ...u, role: (u.role ?? undefined) as Customer["role"] | undefined, consent: undefined, professional: u.professional ?? undefined }),
+    ...toCustomer({ ...u, role: (u.role ?? undefined) as Customer["role"] | undefined, consent: undefined, professionalId: u.professionalId ?? undefined }),
     disabledAt: u.disabledAt ? u.disabledAt.toISOString() : undefined,
   }));
   await sendToUsers(pushMessagesFor(notices, users));

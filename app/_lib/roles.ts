@@ -15,8 +15,8 @@ export type Customer = {
   email: string;
   role: Role;
   consent: Consent;
-  /** Profissional ligado (barbeiro, ou admin que também atende). */
-  professional?: string;
+  /** Código do profissional ligado (barbeiro, ou admin que também atende). */
+  professionalId?: string;
 };
 
 /** E-mails em `ADMIN_EMAILS` (separados por vírgula) também entram como admin. */
@@ -37,7 +37,7 @@ export function homeOf(user: Pick<User, "email" | "role">) {
 }
 
 export function toCustomer(
-  user: Pick<User, "id" | "name" | "phone" | "email" | "role" | "consent" | "professional">,
+  user: Pick<User, "id" | "name" | "phone" | "email" | "role" | "consent" | "professionalId">,
 ): Customer {
   return {
     id: user.id,
@@ -46,6 +46,6 @@ export function toCustomer(
     email: user.email,
     role: roleOf(user),
     consent: user.consent ?? { email: false, mensagem: false },
-    ...(user.professional && { professional: user.professional }),
+    ...(user.professionalId && { professionalId: user.professionalId }),
   };
 }

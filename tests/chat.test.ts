@@ -35,10 +35,10 @@ describe("autor da mensagem", () => {
 
 describe("chat do barbeiro", () => {
   beforeEach(resetTestDb);
-  const heitor: Scope = { all: false, professional: "Heitor", userId: USERS.heitor.id };
+  const heitor: Scope = { all: false, professionalId: "heitor", userId: USERS.heitor.id };
 
   test("barbeiro abre o chat", () => {
-    const barber = toCustomer({ id: "b", name: "B", phone: "", email: "b@shm.test", role: "barbeiro", professional: "Heitor" });
+    const barber = toCustomer({ id: "b", name: "B", phone: "", email: "b@shm.test", role: "barbeiro", professionalId: "heitor" });
     assert.equal(canOpen(barber, "chat"), true);
   });
 
@@ -46,8 +46,8 @@ describe("chat do barbeiro", () => {
     const day = addDays(nowInStudio().date, 3);
     await updateDb((db) => {
       db.reservations.push(
-        { id: "r-h", userId: USERS.cliente.id, serviceId: "corte-heitor", professional: "Heitor", date: day, time: "10:00" },
-        { id: "r-j", userId: USERS.cliente2.id, serviceId: "corte-jimmy", professional: "Jimmy", date: day, time: "10:00" },
+        { id: "r-h", userId: USERS.cliente.id, serviceId: "corte-heitor", professionalId: "heitor", date: day, time: "10:00" },
+        { id: "r-j", userId: USERS.cliente2.id, serviceId: "corte-jimmy", professionalId: "jimmy", date: day, time: "10:00" },
       );
     });
     await addMessage(USERS.cliente.id, "cliente", "oi do 1");
@@ -77,7 +77,7 @@ describe("aviso do chat no celular", () => {
       await savePushSubscription(token, u.id, { endpoint: endpointOf(u.id), keys: { p256dh: "p", auth: "a" } });
     }
     await updateDb((db) => {
-      db.reservations.push({ id: "r-h", userId: USERS.cliente.id, serviceId: "corte-heitor", professional: "Heitor", date: day, time: "10:00" });
+      db.reservations.push({ id: "r-h", userId: USERS.cliente.id, serviceId: "corte-heitor", professionalId: "heitor", date: day, time: "10:00" });
     });
     await waitForPush();
     sent = [];

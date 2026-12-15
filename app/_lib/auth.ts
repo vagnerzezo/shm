@@ -2,6 +2,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { canOpen, scopeOf, type Scope } from "./access";
+import { professionalNameOf } from "./catalog";
 import { DomainError } from "./errors";
 import { homeOf, type BarberMenu, type Customer } from "./roles";
 import { createSessionToken, findSessionUser, revokeSession, tokenFrom } from "./sessions";
@@ -60,10 +61,16 @@ export async function requireUser(next: string) {
 }
 
 /** Página do painel aberta à equipe: sem permissão para o menu, volta para a área da pessoa. */
-export async function requireMenu(menu: BarberMenu, next: string): Promise<{ user: Customer; scope: Scope }> {
+/**
+ * Página de um menu da equipe. `myName`: nome do profissional do barbeiro,
+ * para os textos da tela (vazio para o admin, que vê tudo).
+ */
+export async function requireMenu(menu: BarberMenu, next: string): Promise<{ user: Customer; scope: Scope; myName: string }> {
   const user = await requireUser(next);
   if (!canOpen(user, menu)) redirect(homeOf(user));
-  return { user, scope: scopeOf(user) };
+  const scope = scopeOf(user);
+  const myName = scope.all ? "" : ((await professionalNameOf(scope.professionalId)) ?? "Profissional");
+  return { user, scope, myName };
 }
 
 /** Server Action de um menu da equipe: sem permissão, `forbidden`. */
@@ -81,12 +88,12 @@ export async function requireAdmin(next: string) {
 }
 
 /** Tela "Minha agenda": barbeiro, ou admin ligado a um profissional. Os outros vão para a área deles. */
-export async function requireBarberPage(next: string): Promise<Customer & { professional: string }> {
+export async function requireBarberPage(next: string): Promise<Customer & { professionalId: string }> {
   const user = await requireUser(next);
   // Barbeiro ainda sem profissional ligado: só "Meus dados" (evita voltar para cá em laço).
-  if (user.role === "barbeiro" && !user.professional) redirect("/conta");
-  if ((user.role !== "barbeiro" && user.role !== "admin") || !user.professional) redirect(homeOf(user));
-  return { ...user, professional: user.professional };
+  if (user.role === "barbeiro" && !user.professionalId) redirect("/conta");
+  if ((user.role !== "barbeiro" && user.role !== "admin") || !user.professionalId) redirect(homeOf(user));
+  return { ...user, professionalId: user.professionalId };
 }
 
 /** Telas de cliente (agendar, reservas, mensagens): o barbeiro vai para a agenda dele. */

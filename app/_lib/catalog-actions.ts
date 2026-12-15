@@ -15,6 +15,7 @@ import {
 } from "./domain/barber";
 import { messageOf } from "./errors";
 import { normalize } from "./format";
+import { isActiveProfessional } from "./services";
 import { withNotice } from "./notices";
 
 export type CatalogFormState = { error: string | null; saved?: boolean };
@@ -46,7 +47,7 @@ export async function saveService(_prev: CatalogFormState, formData: FormData): 
   const id = text(formData, "id");
   const name = text(formData, "nome");
   const category = text(formData, "categoria");
-  const professional = text(formData, "profissional");
+  const professionalId = text(formData, "profissional");
   const durationMinutes = Number(text(formData, "duracao"));
   const priceCents = parsePrice(text(formData, "preco"));
   const active = formData.get("ativo") === "on";
@@ -62,14 +63,14 @@ export async function saveService(_prev: CatalogFormState, formData: FormData): 
 
   const error = await updateDb((db) => {
     const { services, professionals } = ensureCatalog(db);
-    if (professional && !professionals.some((p) => p.name === professional)) return "Profissional não encontrado.";
+    if (professionalId && !professionals.some((p) => p.id === professionalId && isActiveProfessional(p))) return "Profissional não encontrado.";
     if (services.some((s) => s.id !== id && normalize(s.name) === normalize(name))) {
       return "Já existe um serviço com esse nome.";
     }
     const data = {
       name,
       category,
-      professional: professional || undefined,
+      professionalId: professionalId || undefined,
       durationMinutes,
       priceCents,
       active,
@@ -84,7 +85,7 @@ export async function saveService(_prev: CatalogFormState, formData: FormData): 
         }
       }
       Object.assign(current, data);
-      if (!data.professional) delete current.professional;
+      if (!data.professionalId) delete current.professionalId;
     } else {
       let newId = slugify(name);
       while (services.some((s) => s.id === newId)) newId = `${slugify(name)}-${crypto.randomUUID().slice(0, 4)}`;
@@ -127,7 +128,7 @@ export async function saveProfessional(_prev: CatalogFormState, formData: FormDa
   await assertAdmin();
   try {
     await saveProfessionalData({
-      original: text(formData, "original"),
+      id: text(formData, "id"),
       name: text(formData, "nome"),
       color: text(formData, "cor") as ProfessionalColor,
     });
@@ -142,7 +143,7 @@ export async function saveProfessional(_prev: CatalogFormState, formData: FormDa
 export async function deleteProfessional(formData: FormData): Promise<CatalogFormState> {
   await assertAdmin();
   try {
-    await removeProfessional(text(formData, "nome"));
+    await removeProfessional(text(formData, "id"));
   } catch (error) {
     refresh();
     return { error: messageOf(error) };
@@ -156,7 +157,7 @@ export async function createBarberAccessAction(_prev: CatalogFormState, formData
   await assertAdmin();
   try {
     await createBarberAccess({
-      professional: text(formData, "profissional"),
+      professionalId: text(formData, "profissional"),
       name: text(formData, "nome"),
       email: text(formData, "email"),
       password: String(formData.get("senha") ?? ""),

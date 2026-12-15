@@ -3,7 +3,7 @@ import { agendaHref, formatWeekdayShort, gridOf, HOUR_HEIGHT, placeDay, toneOf }
 import { closureOn, isClosed, toTime, type AvailabilityRules } from "@/app/_lib/availability";
 import { endTime } from "@/app/_lib/booking";
 import type { AgendaReservation } from "@/app/_lib/reservations";
-import type { Professional } from "@/app/_lib/services";
+import { professionalNameIn, type Professional } from "@/app/_lib/services";
 import { cn } from "@/lib/utils";
 import { NowLine } from "./now-line";
 
@@ -68,7 +68,7 @@ export function TimeGrid({
           {days.map((d) => {
             const studioClosure = closureOn(d, rules);
             // Fechamentos só de um profissional não escurecem o dia: o outro atende.
-            const partial = rules.closures.filter((c) => c.professional && c.start <= d && d <= c.end);
+            const partial = rules.closures.filter((c) => c.professionalId && c.start <= d && d <= c.end);
             return (
               <div
                 key={d}
@@ -99,7 +99,7 @@ export function TimeGrid({
                           key={c.id}
                           className="truncate rounded bg-black/10 px-1.5 py-0.5 text-[11px] font-semibold text-black/70"
                         >
-                          {c.professional}: {c.reason}
+                          {professionalNameIn(professionals, c.professionalId) ?? "Profissional"}: {c.reason}
                         </p>
                       ))}
                     </div>

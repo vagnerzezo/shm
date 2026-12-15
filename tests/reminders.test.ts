@@ -22,7 +22,7 @@ let sent: { endpoint: string; payload: Record<string, string> }[] = [];
 async function setup(reminder: { enabled: boolean; minutesBefore: number } = { enabled: true, minutesBefore: 60 }) {
   await updateDb((db) => {
     db.reminder = reminder as typeof db.reminder;
-    db.reservations.push({ id: "r1", userId: cliente, serviceId: "corte-heitor", professional: "Heitor", date: day, time: "13:00" });
+    db.reservations.push({ id: "r1", userId: cliente, serviceId: "corte-heitor", professionalId: "heitor", date: day, time: "13:00" });
   });
   const { token } = await createSessionToken(cliente);
   await savePushSubscription(token, cliente, { endpoint: "https://push.example.test/sub/c", keys: { p256dh: "p", auth: "a" } });
@@ -101,7 +101,7 @@ describe("lembrete: quem está na hora", () => {
 
   test("sem aparelho inscrito: vai por e-mail; com aparelho, só no celular", async () => {
     await updateDb((db) => {
-      db.reservations.push({ id: "r2", userId: USERS.cliente2.id, serviceId: "corte-heitor", professional: "Heitor", date: day, time: "13:00" });
+      db.reservations.push({ id: "r2", userId: USERS.cliente2.id, serviceId: "corte-heitor", professionalId: "heitor", date: day, time: "13:00" });
     });
     const emailed: string[] = [];
     const email = async (userId: string, id: string) => void emailed.push(`${userId}:${id}`);

@@ -18,7 +18,7 @@ function ReservationCard({ reservation, past }: { reservation: Reservation; past
   const { id, service, date, time, note, attendance } = reservation;
   const missed = past && attendance === "faltou";
   const range = `${time} – ${endTime(time, service.durationMinutes)}`;
-  const who = service.professional ?? "Qualquer profissional";
+  const who = service.professionalName ?? "Qualquer profissional";
 
   const actions = !past && (
     <div className="flex shrink-0 gap-2">

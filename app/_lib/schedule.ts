@@ -7,7 +7,7 @@ export function rulesOf(db: Pick<Db, "schedule" | "closures" | "services" | "pro
   return {
     settings: db.schedule,
     closures: db.closures,
-    professionals: catalogOf(db).professionals.map((p) => p.name),
+    professionals: catalogOf(db).professionals.map((p) => p.id),
   };
 }
 

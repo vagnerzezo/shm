@@ -18,6 +18,8 @@ import { PROFESSIONAL_COLORS, PROFESSIONAL_DOT } from "@/app/_lib/services";
 import { cn } from "@/lib/utils";
 
 type Row = {
+  /** Código fixo do profissional (não muda ao renomear). */
+  id: string;
   name: string;
   color: ProfessionalColor;
   dot: string;
@@ -32,10 +34,12 @@ type Row = {
 };
 
 const swatch = PROFESSIONAL_DOT;
+/** Estado de "adicionar profissional" (os códigos só têm letras minúsculas, números e hífens). */
+const NEW = "__novo__";
 
 function ProfessionalForm({ professional, onDone }: { professional?: Row; onDone: () => void }) {
-  // Fecha dentro da própria ação: ao renomear, a linha com o nome antigo some da
-  // lista e este formulário desmonta antes de um efeito conseguir avisar.
+  // Fecha dentro da própria ação: ao adicionar, este formulário pode desmontar
+  // (a lista recarrega) antes de um efeito conseguir avisar.
   const [state, action, pending] = useActionState(async (prev: CatalogFormState, formData: FormData) => {
     const result = await saveProfessional(prev, formData);
     if (result.saved) {
@@ -47,7 +51,7 @@ function ProfessionalForm({ professional, onDone }: { professional?: Row; onDone
 
   return (
     <form action={action} className="flex flex-col gap-3 rounded-[14px] border border-[#e7e5e4] bg-white p-4">
-      {professional && <input type="hidden" name="original" value={professional.name} />}
+      {professional && <input type="hidden" name="id" value={professional.id} />}
       <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
         <label>
           <span className={labelClass}>Nome</span>
@@ -101,11 +105,11 @@ function ProfessionalForm({ professional, onDone }: { professional?: Row; onDone
 }
 
 /** Acesso do barbeiro ao site e ao app: nome, e-mail e senha provisória. */
-function AccessForm({ professional, onDone }: { professional: string; onDone: () => void }) {
+function AccessForm({ professional, onDone }: { professional: { id: string; name: string }; onDone: () => void }) {
   const [state, action, pending] = useActionState(async (prev: CatalogFormState, formData: FormData) => {
     const result = await createBarberAccessAction(prev, formData);
     if (result.saved) {
-      toast(`Acesso criado para ${professional}.`);
+      toast(`Acesso criado para ${professional.name}.`);
       onDone();
     }
     return result;
@@ -113,15 +117,15 @@ function AccessForm({ professional, onDone }: { professional: string; onDone: ()
 
   return (
     <form action={action} className="flex w-full flex-col gap-3 rounded-[14px] border border-[#e7e5e4] bg-white p-4">
-      <input type="hidden" name="profissional" value={professional} />
+      <input type="hidden" name="profissional" value={professional.id} />
       <p className="text-sm text-[#5c5c5a]">
-        A pessoa entra com este e-mail e esta senha e vê só a agenda de {professional}. Passe a senha para ela, que pode
+        A pessoa entra com este e-mail e esta senha e vê só a agenda de {professional.name}. Passe a senha para ela, que pode
         trocar depois.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label>
           <span className={labelClass}>Nome</span>
-          <input name="nome" required maxLength={80} defaultValue={professional} autoFocus className={cn(fieldClass, "mt-1.5")} />
+          <input name="nome" required maxLength={80} defaultValue={professional.name} autoFocus className={cn(fieldClass, "mt-1.5")} />
         </label>
         <label>
           <span className={labelClass}>E-mail</span>
@@ -284,7 +288,7 @@ function ProfessionalItem({
       {p.access.length === 0 && (
         <div className="px-3 pb-3.5">
           {accessOpen ? (
-            <AccessForm professional={p.name} onDone={() => setAccessOpen(false)} />
+            <AccessForm professional={p} onDone={() => setAccessOpen(false)} />
           ) : (
             <button
               type="button"
@@ -301,7 +305,7 @@ function ProfessionalItem({
         action={linkOwnAccountAction}
         className={cn("flex items-center gap-3 border-t border-[#f0efee] px-4 py-3.5", p.access.length > 0 && "mt-1.5")}
       >
-        <input type="hidden" name="profissional" value={p.isMe ? "" : p.name} />
+        <input type="hidden" name="profissional" value={p.isMe ? "" : p.id} />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold">Sou eu</span>
           <span className="block text-xs text-[#5c5c5a]">
@@ -329,7 +333,7 @@ function ProfessionalItem({
         ) : (
           <ConfirmButton
             action={deleteProfessional}
-            fields={{ nome: p.name }}
+            fields={{ id: p.id }}
             title={`Remover ${p.name}?`}
             description="Ele não tem serviços. Some da lista de profissionais e do filtro do histórico."
             confirmLabel="Remover"
@@ -344,16 +348,17 @@ function ProfessionalItem({
   );
 }
 
+/** `linkedToMe`: nome do profissional ligado à conta do admin logado. */
 export function ProfessionalsCard({ professionals, linkedToMe }: { professionals: Row[]; linkedToMe: string | null }) {
-  // Nome em edição, "novo" para adicionar, ou null.
+  // Código em edição, NEW para adicionar, ou null.
   const [selected, setEditing] = useState<string | null>(null);
   const close = () => setEditing(null);
   // Profissional com o formulário de acesso aberto.
   const [accessFor, setAccessFor] = useState<string | null>(null);
   // Acesso (id da conta) com o formulário de nova senha aberto.
   const [passwordFor, setPasswordFor] = useState<string | null>(null);
-  // Nome que não existe mais (renomeado ou removido em outra aba) conta como nada em edição.
-  const editing = selected === "novo" || professionals.some((p) => p.name === selected) ? selected : null;
+  // Profissional removido em outra aba conta como nada em edição.
+  const editing = selected === NEW || professionals.some((p) => p.id === selected) ? selected : null;
 
   return (
     <section aria-labelledby="profissionais-titulo" className="flex flex-col gap-3.5">
@@ -368,16 +373,16 @@ export function ProfessionalsCard({ professionals, linkedToMe }: { professionals
 
       <div className="grid gap-3.5 xl:grid-cols-2">
         {professionals.map((p) =>
-          editing === p.name ? (
-            <ProfessionalForm key={p.name} professional={p} onDone={close} />
+          editing === p.id ? (
+            <ProfessionalForm key={p.id} professional={p} onDone={close} />
           ) : (
             <ProfessionalItem
-              key={p.name}
+              key={p.id}
               p={p}
               linkedToMe={linkedToMe}
-              onEdit={() => setEditing(p.name)}
-              accessOpen={accessFor === p.name}
-              setAccessOpen={(open) => setAccessFor(open ? p.name : null)}
+              onEdit={() => setEditing(p.id)}
+              accessOpen={accessFor === p.id}
+              setAccessOpen={(open) => setAccessFor(open ? p.id : null)}
               passwordFor={passwordFor}
               setPasswordFor={setPasswordFor}
             />
@@ -385,10 +390,10 @@ export function ProfessionalsCard({ professionals, linkedToMe }: { professionals
         )}
       </div>
 
-      {editing === "novo" ? (
+      {editing === NEW ? (
         <ProfessionalForm onDone={close} />
       ) : (
-        <button type="button" onClick={() => setEditing("novo")} className={cn(primaryButton, "h-[52px] rounded-[14px] text-[15px] lg:h-11 lg:self-start lg:rounded-xl lg:text-sm")}>
+        <button type="button" onClick={() => setEditing(NEW)} className={cn(primaryButton, "h-[52px] rounded-[14px] text-[15px] lg:h-11 lg:self-start lg:rounded-xl lg:text-sm")}>
           Adicionar profissional
         </button>
       )}

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { agendaHref, formatWeekdayShort, monthWeeks, toneOf } from "@/app/_lib/agenda";
 import { closureOn, isClosed, type AvailabilityRules } from "@/app/_lib/availability";
 import type { AgendaReservation } from "@/app/_lib/reservations";
-import type { Professional } from "@/app/_lib/services";
+import { professionalNameIn, type Professional } from "@/app/_lib/services";
 import { cn } from "@/lib/utils";
 
 const MAX_PER_DAY = 3;
@@ -67,10 +67,10 @@ export function MonthView({
                   </span>
                 )}
                 {rules.closures
-                  .filter((c) => c.professional && c.start <= d && d <= c.end)
+                  .filter((c) => c.professionalId && c.start <= d && d <= c.end)
                   .map((c) => (
                     <span key={c.id} className="truncate px-1.5 text-xs font-semibold text-black/50">
-                      {c.professional}: {c.reason}
+                      {professionalNameIn(professionals, c.professionalId) ?? "Profissional"}: {c.reason}
                     </span>
                   ))}
                 {items.slice(0, MAX_PER_DAY).map((r) => (

@@ -21,7 +21,7 @@ export const DEFAULT_SCHEDULE: ScheduleSettings = {
 export type AvailabilityRules = {
   settings: ScheduleSettings;
   closures: Closure[];
-  /** Nomes dos profissionais do estúdio: quem pode atender um serviço sem profissional fixo. */
+  /** Códigos dos profissionais do estúdio: quem pode atender um serviço sem profissional fixo. */
   professionals: string[];
 };
 
@@ -31,15 +31,15 @@ export const STEP_OPTIONS = [15, 20, 30, 45, 60];
 export type DaySlots = { date: string; times: string[] };
 
 /**
- * Intervalo ocupado (em minutos do dia). Sem `professional`: é do próprio
+ * Intervalo ocupado (em minutos do dia). Sem `professionalId`: é do próprio
  * cliente e bloqueia qualquer serviço (ele não está em dois lugares). Com
- * `professional`: ocupa esse profissional. `null`: reserva antiga de serviço
+ * `professionalId`: ocupa esse profissional. `null`: reserva antiga de serviço
  * sem profissional fixo, que ainda não tem ninguém atribuído; ocupa um lugar
  * entre os profissionais livres.
  */
-export type Busy = { date: string; start: number; end: number; professional?: string | null };
+export type Busy = { date: string; start: number; end: number; professionalId?: string | null };
 
-type SlotService = Pick<Service, "professional" | "durationMinutes">;
+type SlotService = Pick<Service, "professionalId" | "durationMinutes">;
 
 export function toMinutes(time: string) {
   const [h, m] = time.split(":").map(Number);
@@ -75,18 +75,18 @@ export function weekdayOf(date: string) {
 }
 
 /**
- * Período fechado que cobre `date`. Sem `professional`, só vale o fechamento do
+ * Período fechado que cobre `date`. Sem `professionalId`, só vale o fechamento do
  * estúdio todo; com ele, vale também o do profissional.
  */
-export function closureOn(date: string, rules: AvailabilityRules, professional?: string) {
+export function closureOn(date: string, rules: AvailabilityRules, professionalId?: string) {
   return rules.closures.find(
-    (c) => c.start <= date && date <= c.end && (!c.professional || c.professional === professional),
+    (c) => c.start <= date && date <= c.end && (!c.professionalId || c.professionalId === professionalId),
   );
 }
 
 /** Dia sem atendimento: fora dos dias de funcionamento ou num período fechado. */
-export function isClosed(date: string, rules: AvailabilityRules, professional?: string) {
-  return !rules.settings.openWeekdays.includes(weekdayOf(date)) || Boolean(closureOn(date, rules, professional));
+export function isClosed(date: string, rules: AvailabilityRules, professionalId?: string) {
+  return !rules.settings.openWeekdays.includes(weekdayOf(date)) || Boolean(closureOn(date, rules, professionalId));
 }
 
 export function addDays(date: string, days: number) {
@@ -129,14 +129,14 @@ export function freeProfessionals(
   busy: Busy[],
   rules: AvailabilityRules,
 ): (string | null)[] {
-  const taken = busy.filter((b) => b.professional !== undefined && b.date === date && b.start < end && start < b.end);
-  if (service.professional) {
-    return taken.some((b) => b.professional === service.professional) ? [] : [service.professional];
+  const taken = busy.filter((b) => b.professionalId !== undefined && b.date === date && b.start < end && start < b.end);
+  if (service.professionalId) {
+    return taken.some((b) => b.professionalId === service.professionalId) ? [] : [service.professionalId];
   }
-  const unassigned = taken.filter((b) => b.professional === null).length;
+  const unassigned = taken.filter((b) => b.professionalId === null).length;
   if (rules.professionals.length === 0) return unassigned > 0 ? [] : [null];
   const free = rules.professionals.filter(
-    (p) => !closureOn(date, rules, p) && !taken.some((b) => b.professional === p),
+    (p) => !closureOn(date, rules, p) && !taken.some((b) => b.professionalId === p),
   );
   // Reservas antigas sem ninguém atribuído ocupam um dos livres, sem saber qual.
   return free.length > unassigned ? free : [];
@@ -156,7 +156,7 @@ export function pickProfessional(
   const start = toMinutes(time);
   const free = freeProfessionals(service, date, start, start + service.durationMinutes, busy, rules);
   if (free.length <= 1) return free[0];
-  const load = (p: string | null) => busy.filter((b) => b.date === date && b.professional === p).length;
+  const load = (p: string | null) => busy.filter((b) => b.date === date && b.professionalId === p).length;
   return free.reduce((best, p) => (load(p) < load(best) ? p : best));
 }
 
@@ -169,11 +169,11 @@ export function getSlots(
 ): string[] {
   const { settings } = rules;
   if (date < now.date || date > addDays(now.date, settings.maxDaysAhead)) return [];
-  if (isClosed(date, rules, service.professional)) return [];
+  if (isClosed(date, rules, service.professionalId)) return [];
 
   const duration = service.durationMinutes;
   const dayBusy = busy.filter((b) => b.date === date);
-  const mine = dayBusy.filter((b) => b.professional === undefined);
+  const mine = dayBusy.filter((b) => b.professionalId === undefined);
   const times: string[] = [];
   const last = toMinutes(settings.lastStartTime);
   for (let m = toMinutes(settings.openTime); m <= last; m += settings.stepMinutes) {

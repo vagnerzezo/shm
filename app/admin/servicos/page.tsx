@@ -61,7 +61,7 @@ export default async function ServicosPage(props: PageProps<"/admin/servicos">) 
           <ServiceForm
             key={editing?.id ?? "novo"}
             service={editing}
-            professionals={professionals.map((p) => p.name)}
+            professionals={professionals.map((p) => ({ id: p.id, name: p.name }))}
             categories={categories}
           />
         )}
@@ -112,7 +112,7 @@ export default async function ServicosPage(props: PageProps<"/admin/servicos">) 
                               aria-hidden="true"
                               className={cn("size-2 shrink-0 rounded-full", color ? PROFESSIONAL_DOT[color] : "bg-[#78716c]")}
                             />
-                            <span className="truncate">{s.professional ?? "Qualquer profissional"}</span>
+                            <span className="truncate">{s.professionalName ?? "Qualquer profissional"}</span>
                           </p>
                           <p
                             className={cn(

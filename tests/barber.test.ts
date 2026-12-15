@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, test } from "node:test";
 import { getCustomers } from "../app/_lib/customers";
+import { catalogOf } from "../app/_lib/catalog";
 import { readDb, updateDb, type StoredReservation } from "../app/_lib/db";
 import { authenticate } from "../app/_lib/domain/account";
 import { addDays, nowInStudio } from "../app/_lib/availability";
@@ -22,7 +23,7 @@ import { rejectsWith, USERS } from "./fixtures";
 
 const userById = async (id: string) => (await readDb()).users.find((u) => u.id === id);
 const day = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
-const NEW = { professional: "Heitor", name: "Heitor Novo", email: "heitor.novo@shm.test", password: "senha-provisoria" };
+const NEW = { professionalId: "heitor", name: "Heitor Novo", email: "heitor.novo@shm.test", password: "senha-provisoria" };
 
 describe("perfil barbeiro", () => {
   beforeEach(resetTestDb);
@@ -31,10 +32,10 @@ describe("perfil barbeiro", () => {
     const heitor = await userById(USERS.heitor.id);
     const admin = await userById(USERS.admin.id);
     assert.equal(roleOf(heitor!), "barbeiro");
-    assert.equal(heitor!.professional, "Heitor");
-    assert.equal((await userById(USERS.jimmy.id))!.professional, "Jimmy");
+    assert.equal(heitor!.professionalId, "heitor");
+    assert.equal((await userById(USERS.jimmy.id))!.professionalId, "jimmy");
     assert.equal(roleOf(admin!), "admin");
-    assert.equal(admin!.professional, undefined);
+    assert.equal(admin!.professionalId, undefined);
   });
 
   test("roleOf e homeOf", () => {
@@ -49,11 +50,11 @@ describe("perfil barbeiro", () => {
     const { token } = await createSessionToken(USERS.heitor.id);
     const me = await findSessionUser(token);
     assert.equal(me?.role, "barbeiro");
-    assert.equal(me?.professional, "Heitor");
+    assert.equal(me?.professionalId, "heitor");
   });
 
   test("criar acesso para profissional inexistente é recusado", async () => {
-    await assert.rejects(createBarberAccess({ ...NEW, professional: "Ninguém" }), rejectsWith("validation"));
+    await assert.rejects(createBarberAccess({ ...NEW, professionalId: "ninguem" }), rejectsWith("validation"));
   });
 
   test("e-mail repetido é recusado", async () => {
@@ -68,9 +69,9 @@ describe("perfil barbeiro", () => {
     const id = await createBarberAccess(NEW);
     const user = await userById(id);
     assert.equal(roleOf(user!), "barbeiro");
-    assert.equal(user!.professional, "Heitor");
+    assert.equal(user!.professionalId, "heitor");
     assert.equal(user!.phone, "");
-    assert.equal(toCustomer(user!).professional, "Heitor");
+    assert.equal(toCustomer(user!).professionalId, "heitor");
     assert.equal((await authenticate(NEW.email, NEW.password)).id, id);
   });
 
@@ -88,38 +89,52 @@ describe("perfil barbeiro", () => {
     );
   });
 
-  test("renomear o profissional leva a conta junto", async () => {
-    await saveProfessional({ original: "Jimmy", name: "Jimmy Silva", color: "violet" });
-    assert.equal((await userById(USERS.jimmy.id))!.professional, "Jimmy Silva");
+  test("renomear troca só o nome: o código fica e a conta, os serviços e as reservas continuam ligados", async () => {
+    await saveProfessional({ id: "jimmy", name: "Jimmy Silva", color: "violet" });
+    const db = await readDb();
+    assert.equal(db.professionals!.find((p) => p.id === "jimmy")?.name, "Jimmy Silva");
+    assert.equal((await userById(USERS.jimmy.id))!.professionalId, "jimmy");
+    assert.equal(db.services!.find((s) => s.id === "corte-jimmy")?.professionalId, "jimmy");
+    const { services, nameOf } = catalogOf(db);
+    assert.equal(services.find((s) => s.id === "corte-jimmy")?.professionalName, "Jimmy Silva");
+    assert.equal(nameOf("jimmy"), "Jimmy Silva");
   });
 
-  test("renomear o profissional leva os avisos do sino junto", async () => {
-    await updateDb((db) => {
-      db.notifications.push({ id: "aviso-jimmy", kind: "reserva_marcada", at: new Date().toISOString(), text: "x", professional: "Jimmy" });
-    });
-    await saveProfessional({ original: "Jimmy", name: "Jimmy Silva", color: "violet" });
-    const aviso = (await readDb()).notifications.find((n) => n.id === "aviso-jimmy");
-    assert.equal(aviso?.professional, "Jimmy Silva");
+  test("profissional novo ganha código do nome, sem repetir um já usado", async () => {
+    const id = await saveProfessional({ name: "João Paulo", color: "rose" });
+    assert.equal(id, "joao-paulo");
+    await removeProfessional(id);
+    // Mesmo nome de quem foi removido: outro código, para o histórico do antigo não passar para o novo.
+    const again = await saveProfessional({ name: "João Paulo", color: "rose" });
+    assert.equal(again, "joao-paulo-2");
+  });
+
+  test("nome repetido entre os que atendem é recusado", async () => {
+    await assert.rejects(saveProfessional({ name: "heitor", color: "rose" }), rejectsWith("validation", "name"));
   });
 
   test("profissional com conta ligada não é removido", async () => {
-    await saveProfessional({ name: "Novato", color: "rose" });
-    await createBarberAccess({ ...NEW, professional: "Novato" });
-    await assert.rejects(removeProfessional("Novato"), rejectsWith("validation"));
-    assert.ok((await readDb()).professionals!.some((p) => p.name === "Novato"));
+    const id = await saveProfessional({ name: "Novato", color: "rose" });
+    await createBarberAccess({ ...NEW, professionalId: id });
+    await assert.rejects(removeProfessional(id), rejectsWith("validation"));
+    assert.ok(catalogOf(await readDb()).professionals.some((p) => p.id === id));
   });
 
   test("profissional ligado a um admin (\"Sou eu\") não é removido", async () => {
-    await saveProfessional({ name: "Novato", color: "rose" });
-    await linkAdminToProfessional(USERS.admin.id, "Novato");
-    await assert.rejects(removeProfessional("Novato"), rejectsWith("validation"));
-    assert.ok((await readDb()).professionals!.some((p) => p.name === "Novato"));
+    const id = await saveProfessional({ name: "Novato", color: "rose" });
+    await linkAdminToProfessional(USERS.admin.id, id);
+    await assert.rejects(removeProfessional(id), rejectsWith("validation"));
+    assert.ok(catalogOf(await readDb()).professionals.some((p) => p.id === id));
   });
 
-  test("profissional sem conta, serviços nem horários é removido", async () => {
-    await saveProfessional({ name: "Novato", color: "rose" });
-    await removeProfessional("Novato");
-    assert.ok(!(await readDb()).professionals!.some((p) => p.name === "Novato"));
+  test("profissional sem conta, serviços nem horários é removido, mas o nome continua no histórico", async () => {
+    const id = await saveProfessional({ name: "Novato", color: "rose" });
+    await removeProfessional(id);
+    const db = await readDb();
+    assert.ok(!catalogOf(db).professionals.some((p) => p.id === id));
+    assert.ok(db.professionals!.find((p) => p.id === id)?.removedAt);
+    assert.equal(catalogOf(db).nameOf(id), "Novato");
+    await assert.rejects(removeProfessional(id), rejectsWith("not_found"));
   });
 
   test("remover acesso apaga a conta e as sessões", async () => {
@@ -148,17 +163,17 @@ describe("perfil barbeiro", () => {
   });
 
   test("admin ligado a um profissional continua admin; desligar limpa o campo", async () => {
-    await linkAdminToProfessional(USERS.admin.id, "Heitor");
+    await linkAdminToProfessional(USERS.admin.id, "heitor");
     const linked = await userById(USERS.admin.id);
     assert.equal(roleOf(linked!), "admin");
-    assert.equal(linked!.professional, "Heitor");
+    assert.equal(linked!.professionalId, "heitor");
     await linkAdminToProfessional(USERS.admin.id, null);
-    assert.equal((await userById(USERS.admin.id))!.professional, undefined);
+    assert.equal((await userById(USERS.admin.id))!.professionalId, undefined);
   });
 
   test("ligar admin a profissional inexistente ou ligar um cliente é recusado", async () => {
-    await assert.rejects(linkAdminToProfessional(USERS.admin.id, "Ninguém"), rejectsWith("validation"));
-    await assert.rejects(linkAdminToProfessional(USERS.cliente.id, "Heitor"), rejectsWith("forbidden"));
+    await assert.rejects(linkAdminToProfessional(USERS.admin.id, "ninguem"), rejectsWith("validation"));
+    await assert.rejects(linkAdminToProfessional(USERS.cliente.id, "heitor"), rejectsWith("forbidden"));
   });
 });
 
@@ -169,24 +184,24 @@ describe("agenda do barbeiro e comparecimento", () => {
   const tomorrow = addDays(today, 1);
   const r = (id: string, userId: string, serviceId: string, date: string, extra: Partial<StoredReservation> = {}) =>
     ({ id, userId, serviceId, date, time: "10:00", ...extra }) as StoredReservation;
-  const heitor = { role: "barbeiro" as const, professional: "Heitor" };
+  const heitor = { role: "barbeiro" as const, professionalId: "heitor" };
   const attendanceOf = async (id: string) => (await readDb()).reservations.find((x) => x.id === id)?.attendance;
 
   beforeEach(async () => {
     await resetTestDb();
     await updateDb((db) => {
       db.reservations.push(
-        r("h-passada", USERS.cliente.id, "corte-heitor", yesterday, { professional: "Heitor" }),
-        r("j-passada", USERS.cliente2.id, "corte-jimmy", yesterday, { professional: "Jimmy" }),
+        r("h-passada", USERS.cliente.id, "corte-heitor", yesterday, { professionalId: "heitor" }),
+        r("j-passada", USERS.cliente2.id, "corte-jimmy", yesterday, { professionalId: "jimmy" }),
         // Serviço sem profissional fixo, atribuído ao Heitor.
-        r("livre-heitor", USERS.cliente3.id, "barba-pigmentacao", yesterday, { time: "14:00", professional: "Heitor" }),
+        r("livre-heitor", USERS.cliente3.id, "barba-pigmentacao", yesterday, { time: "14:00", professionalId: "heitor" }),
         r("h-cancelada", USERS.cliente2.id, "corte-heitor", yesterday, {
           time: "16:00",
-          professional: "Heitor",
+          professionalId: "heitor",
           cancelledAt: new Date().toISOString(),
           cancelledBy: "cliente",
         }),
-        r("h-futura", USERS.cliente.id, "corte-heitor", tomorrow, { professional: "Heitor" }),
+        r("h-futura", USERS.cliente.id, "corte-heitor", tomorrow, { professionalId: "heitor" }),
         // Reserva antiga sem `professional`: vale o do serviço.
         r("h-antiga", USERS.cliente3.id, "corte-heitor", yesterday, { time: "11:00" }),
       );
@@ -194,12 +209,12 @@ describe("agenda do barbeiro e comparecimento", () => {
   });
 
   test("agenda do Heitor traz só as dele, sem canceladas, em ordem", async () => {
-    const ids = (await getBarberAgenda("Heitor", yesterday, tomorrow)).map((x) => x.id);
+    const ids = (await getBarberAgenda("heitor", yesterday, tomorrow)).map((x) => x.id);
     assert.deepEqual(ids, ["h-passada", "h-antiga", "livre-heitor", "h-futura"]);
   });
 
   test("agenda respeita o intervalo", async () => {
-    const ids = (await getBarberAgenda("Heitor", tomorrow, tomorrow)).map((x) => x.id);
+    const ids = (await getBarberAgenda("heitor", tomorrow, tomorrow)).map((x) => x.id);
     assert.deepEqual(ids, ["h-futura"]);
   });
 

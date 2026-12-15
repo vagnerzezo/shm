@@ -80,7 +80,7 @@ function valuesFor(
     ultima_visita: formatLongDate(visit.date),
     dias_sem_visita: String(days),
     ultimo_servico: service?.name ?? "",
-    profissional: service?.professional ?? "nossa equipe",
+    profissional: service?.professionalName ?? "nossa equipe",
     link_agendamento: `${appUrl()}/agendamento`,
     estudio: studio,
   };

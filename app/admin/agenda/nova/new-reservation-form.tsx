@@ -151,7 +151,7 @@ export function NewReservationForm({
         {service && (
           <span className="mt-1.5 block text-xs text-black/60">
             {formatDuration(service.durationMinutes)} · {formatPrice(service.priceCents)}
-            {service.professional ? ` · com ${service.professional}` : " · qualquer profissional"}
+            {service.professionalName ? ` · com ${service.professionalName}` : " · qualquer profissional"}
           </span>
         )}
       </label>

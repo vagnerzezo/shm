@@ -29,13 +29,13 @@ export async function PanelFrame({ area: requested, children }: { area: Area; ch
   const user = await getCurrentUser();
   // Barbeiro abre telas de /admin (filtradas para ele), mas com o menu dele.
   const area = requested === "admin" && user?.role !== "barbeiro" ? "admin" : "barbeiro";
-  const staff = user && (user.role === "admin" || (user.role === "barbeiro" && user.professional));
+  const staff = user && (user.role === "admin" || (user.role === "barbeiro" && user.professionalId));
   const bell = staff ? await getBell(user, db) : null;
   const profileHref = user?.role === "admin" ? "/admin/perfil" : "/conta";
-  const accountOnly = area === "barbeiro" && user?.role === "barbeiro" && !user.professional;
+  const accountOnly = area === "barbeiro" && user?.role === "barbeiro" && !user.professionalId;
   const homeHref = accountOnly ? "/conta" : area === "admin" ? "/admin" : "/admin/agenda";
   const badges: Record<string, number> = staff ? { "/admin/chat": await getUnreadCount(scopeOf(user), db) } : {};
-  const menu = staffMenu(area, { myAgenda: user?.role === "admin" && Boolean(user.professional), accountOnly });
+  const menu = staffMenu(area, { myAgenda: user?.role === "admin" && Boolean(user.professionalId), accountOnly });
   const who = {
     name: user?.name ?? "",
     email: user?.email ?? "",

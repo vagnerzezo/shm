@@ -12,7 +12,7 @@ import { getConversations } from "@/app/_lib/chat";
 import { formatListTime, initials } from "@/app/_lib/chat-format";
 import { readDb } from "@/app/_lib/db";
 import { shortDate } from "@/app/_lib/format";
-import { getAgenda, isDone, professionalOf, statusOf, type AgendaReservation } from "@/app/_lib/reservations";
+import { getAgenda, isDone, professionalIdOf, statusOf, type AgendaReservation } from "@/app/_lib/reservations";
 import { formatPrice, PROFESSIONAL_DOT, type Professional } from "@/app/_lib/services";
 import { cn } from "@/lib/utils";
 
@@ -31,8 +31,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const wd = (date: string) => formatWeekday(date).slice(0, 3);
 
 function Dot({ r, professionals }: { r: AgendaReservation; professionals: Professional[] }) {
-  const name = professionalOf(r, r.service);
-  const color = professionals.find((p) => p.name === name)?.color;
+  const color = professionals.find((p) => p.id === professionalIdOf(r, r.service))?.color;
+  const name = r.service.professionalName;
   return (
     <span
       aria-hidden="true"
@@ -277,7 +277,7 @@ export default async function AdminHomePage() {
                   </span>
                   <span className="flex items-center gap-1.5 text-[13px] text-[#5c5c5a]">
                     <Dot r={next} professionals={professionals} />
-                    {professionalOf(next, next.service) ?? "Sem profissional fixo"} · {formatPrice(next.service.priceCents)}
+                    {next.service.professionalName ?? "Sem profissional fixo"} · {formatPrice(next.service.priceCents)}
                   </span>
                 </span>
               </Link>
@@ -334,7 +334,7 @@ export default async function AdminHomePage() {
                 {c.start === c.end
                   ? shortDate(c.start, { year: false })
                   : `${shortDate(c.start, { year: false })} a ${shortDate(c.end, { year: false })}`}
-                {c.professional && ` · só ${c.professional}`}
+                {c.professionalId && ` · só ${catalog.nameOf(c.professionalId) ?? "um profissional"}`}
               </li>
             ))}
           </ul>

@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 export default async function AdminChatPage(props: PageProps<"/admin/chat">) {
   const { cliente, ver } = await props.searchParams;
   const tab: ChatTab = ver === "todos" ? "todos" : "conversas";
-  const { scope } = await requireMenu("chat", "/admin/chat");
+  const { scope, myName } = await requireMenu("chat", "/admin/chat");
   // Barbeiro: só os clientes dele; cliente de outro não abre (fica sem seleção).
   const conversations = await getConversations(scope);
   const selected = conversations.find((c) => c.customer.id === cliente)?.customer ?? null;
@@ -38,7 +38,7 @@ export default async function AdminChatPage(props: PageProps<"/admin/chat">) {
             <PageTitle
               title="Chat"
               description={
-                scope.all ? "Conversas com os clientes do estúdio." : `Conversas com os seus clientes (${scope.professional}).`
+                scope.all ? "Conversas com os clientes do estúdio." : `Conversas com os seus clientes (${myName}).`
               }
             />
           </PanelHeader>

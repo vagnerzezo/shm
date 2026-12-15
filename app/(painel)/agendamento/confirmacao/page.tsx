@@ -44,7 +44,7 @@ function ItemCard({ item, removeHref }: { item: BookingItem; removeHref: string 
           <span className="max-lg:hidden">{formatWeekday(date)}, {formatLongDate(date)}</span> · {time} – {endTime(time, service.durationMinutes)}
         </span>
         <span className="block text-[13px] text-[#5c5c5a] lg:text-sm">
-          {service.professional ? `${service.professional} · ` : "Qualquer profissional · "}
+          {service.professionalName ? `${service.professionalName} · ` : "Qualquer profissional · "}
           {formatDuration(service.durationMinutes)}
         </span>
         <span className="mt-1 block text-[15px] font-bold lg:hidden">{formatPrice(service.priceCents)}</span>

@@ -13,7 +13,7 @@ import { rejectsWith, USERS } from "./fixtures";
 const base = { id: "u1", name: "Pessoa", phone: "51900000000", email: "p@shm.test", consent: undefined };
 
 const admin = toCustomer({ ...base, id: "a1", role: "admin" });
-const barber = toCustomer({ ...base, id: "b1", role: "barbeiro", professional: "Heitor" });
+const barber = toCustomer({ ...base, id: "b1", role: "barbeiro", professionalId: "heitor" });
 const barberNoPro = toCustomer({ ...base, id: "b2", role: "barbeiro" });
 const client = toCustomer({ ...base, id: "c1" });
 
@@ -23,7 +23,7 @@ describe("regra central", () => {
   });
 
   test("barbeiro abre agenda, clientes e histórico; Início não", () => {
-    const plain = toCustomer({ ...base, id: "b3", role: "barbeiro", professional: "Jimmy" });
+    const plain = toCustomer({ ...base, id: "b3", role: "barbeiro", professionalId: "jimmy" });
     for (const m of ["agenda", "clientes", "historico"] as const) assert.equal(canOpen(plain, m), true);
     assert.equal(canOpen(plain, "inicio"), false);
   });
@@ -39,7 +39,7 @@ describe("regra central", () => {
 
   test("escopo: admin vê todos; barbeiro, o profissional e a própria conta", () => {
     assert.deepEqual(scopeOf(admin), { all: true });
-    assert.deepEqual(scopeOf(barber), { all: false, professional: "Heitor", userId: "b1" });
+    assert.deepEqual(scopeOf(barber), { all: false, professionalId: "heitor", userId: "b1" });
   });
 
   test("escopo de cliente ou barbeiro sem profissional é recusado", () => {
@@ -50,7 +50,7 @@ describe("regra central", () => {
 
 describe("buscas com escopo", () => {
   const day = addDays(nowInStudio().date, 10);
-  const heitor: Scope = { all: false, professional: "Heitor", userId: USERS.heitor.id };
+  const heitor: Scope = { all: false, professionalId: "heitor", userId: USERS.heitor.id };
 
   before(async () => {
     await resetTestDb();
@@ -66,17 +66,17 @@ describe("buscas com escopo", () => {
       );
       db.reservations.push(
         // Atendido pelo Heitor.
-        { id: "passada-ok", userId: USERS.cliente.id, serviceId: "corte-heitor", professional: "Heitor", date: past, time: "10:00" },
+        { id: "passada-ok", userId: USERS.cliente.id, serviceId: "corte-heitor", professionalId: "heitor", date: past, time: "10:00" },
         // Faltou com o Heitor: não conta como atendido.
-        { id: "passada-falta", userId: USERS.cliente3.id, serviceId: "corte-heitor", professional: "Heitor", date: past, time: "11:00", attendance: "faltou" },
+        { id: "passada-falta", userId: USERS.cliente3.id, serviceId: "corte-heitor", professionalId: "heitor", date: past, time: "11:00", attendance: "faltou" },
         // Só horário futuro com o Heitor.
-        { id: "futura", userId: "so-futuro", serviceId: "corte-heitor", professional: "Heitor", date: day, time: "16:00" },
+        { id: "futura", userId: "so-futuro", serviceId: "corte-heitor", professionalId: "heitor", date: day, time: "16:00" },
       );
     });
   });
 
   test("agenda com escopo traz só as do profissional; sem escopo, todas", async () => {
-    assert.deepEqual((await getAgenda(day, day, { scope: heitor })).map((r) => r.professional), ["Heitor", "Heitor"]);
+    assert.deepEqual((await getAgenda(day, day, { scope: heitor })).map((r) => r.professionalId), ["heitor", "heitor"]);
     assert.equal((await getAgenda(day, day)).length, 3);
   });
 
@@ -113,7 +113,7 @@ describe("buscas com escopo", () => {
 });
 
 describe("correções da revisão final", () => {
-  const heitorScope: Scope = { all: false, professional: "Heitor", userId: "test-heitor" };
+  const heitorScope: Scope = { all: false, professionalId: "heitor", userId: "test-heitor" };
   const stored = { email: "dono@shm.test", consent: { email: true, mensagem: false } };
   const submitted = { name: "Nome Novo", phone: "51911112222", email: "barbeiro@shm.test", consent: { email: false, mensagem: true } };
 
@@ -129,8 +129,8 @@ describe("correções da revisão final", () => {
   test("barbeiro só vê fechamentos do estúdio todo e os dele", () => {
     const closures = [
       { id: "1", start: "2026-12-01", end: "2026-12-01", reason: "Feriado" },
-      { id: "2", start: "2026-12-02", end: "2026-12-02", reason: "Consulta", professional: "Jimmy" },
-      { id: "3", start: "2026-12-03", end: "2026-12-03", reason: "Folga", professional: "Heitor" },
+      { id: "2", start: "2026-12-02", end: "2026-12-02", reason: "Consulta", professionalId: "jimmy" },
+      { id: "3", start: "2026-12-03", end: "2026-12-03", reason: "Folga", professionalId: "heitor" },
     ];
     assert.deepEqual(closuresFor(closures, heitorScope).map((c) => c.id), ["1", "3"]);
     assert.equal(closuresFor(closures, { all: true }).length, 3);

@@ -74,7 +74,7 @@ export function filterHistory(
       if (filters.cliente && r.customer.id !== filters.cliente) return false;
       if (filters.de && r.date < filters.de) return false;
       if (filters.ate && r.date > filters.ate) return false;
-      if (filters.profissional && (r.service.professional ?? NO_PROFESSIONAL) !== filters.profissional) return false;
+      if (filters.profissional && (r.service.professionalId ?? NO_PROFESSIONAL) !== filters.profissional) return false;
       if (filters.situacao && statusOf(r, now) !== statusFilter[filters.situacao as keyof typeof statusFilter]) {
         return false;
       }

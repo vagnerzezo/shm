@@ -16,7 +16,7 @@ import type { Scope } from "../access";
 import { DomainError } from "../errors";
 import { pushReservationNotice, RESCHEDULED_PREFIX } from "../notifications";
 import { normalizeNewlines } from "./messages";
-import { busyFrom, inScope, isCancelled, isPast, keepOrPick, professionalOf } from "../reservations";
+import { busyFrom, inScope, isCancelled, isPast, keepOrPick, professionalIdOf } from "../reservations";
 import { resetReminder } from "../reminders";
 import { roleOf } from "../roles";
 import { rulesOf } from "../schedule";
@@ -85,14 +85,14 @@ export async function bookForCustomer(userId: string, items: BookingInput[], not
         throw new DomainError("slot_unavailable", "Um dos horários não está mais disponível. Remova-o e escolha outro.");
       }
       // Sem profissional fixo, vai o livre com menos atendimentos no dia.
-      const professional = pickProfessional(service, date, time, busy, rules) ?? undefined;
+      const professionalId = pickProfessional(service, date, time, busy, rules) ?? undefined;
       const id = crypto.randomUUID();
       db.reservations.push({
         id,
         userId,
         serviceId,
         priceCents: service.priceCents,
-        professional,
+        professionalId,
         date,
         time,
         note: cleanedNote,
@@ -103,7 +103,7 @@ export async function bookForCustomer(userId: string, items: BookingInput[], not
       // Os próximos itens do mesmo pedido enxergam este: o cliente e o profissional ficam ocupados.
       const start = toMinutes(time);
       const slot = { date, start, end: start + service.durationMinutes };
-      busy.push(slot, { ...slot, professional: professional ?? null });
+      busy.push(slot, { ...slot, professionalId: professionalId ?? null });
     }
     return ids;
   });
@@ -155,7 +155,7 @@ export async function rescheduleForCustomer(userId: string, id: string, date: un
       throw new DomainError("slot_unavailable", "Esse horário não está mais disponível. Escolha outro.");
     }
     const before: StoredReservation = { ...r };
-    Object.assign(r, { date, time, professional: keepOrPick(r.professional, service, date, time, busy, rules) });
+    Object.assign(r, { date, time, professionalId: keepOrPick(r.professionalId, service, date, time, busy, rules) });
     // Horário novo: o lembrete vale de novo (se ainda der tempo).
     resetReminder(db, r);
     db.messages.push({
@@ -165,7 +165,7 @@ export async function rescheduleForCustomer(userId: string, id: string, date: un
       text: rescheduledText(service.name, before, date, time),
       createdAt: new Date().toISOString(),
     });
-    pushReservationNotice(db, "reserva_remarcada", r, userId, { previousProfessional: professionalOf(before, service) });
+    pushReservationNotice(db, "reserva_remarcada", r, userId, { previousProfessionalId: professionalIdOf(before, service) });
     return { before, serviceName: service.name };
   });
 }
@@ -199,31 +199,31 @@ function adminSlot(
   time: string,
   { ignoreId, current, only }: { ignoreId?: string; current?: string; only?: string } = {},
 ) {
-  const { services } = catalogOf(db);
+  const { services, nameOf } = catalogOf(db);
   const service = findService(services, serviceId);
   if (!service) throw invalid("Serviço não encontrado.", "serviceId");
   // Barbeiro marcando pelo painel: só serviços dele, e quem atende é ele.
-  if (only && service.professional && service.professional !== only) {
+  if (only && service.professionalId && service.professionalId !== only) {
     throw invalid("Esse serviço é de outro profissional.", "serviceId");
   }
   const rules = rulesOf(db);
-  if (isClosed(date, rules, service.professional)) {
+  if (isClosed(date, rules, service.professionalId)) {
     throw invalid(
-      `A agenda está fechada nesse dia${service.professional ? ` para ${service.professional}` : ""}. Reabra o período em Configurações se precisar.`,
+      `A agenda está fechada nesse dia${service.professionalName ? ` para ${service.professionalName}` : ""}. Reabra o período em Configurações se precisar.`,
       "date",
     );
   }
   const busy = busyFrom(db.reservations, services, { ignoreId });
   const start = toMinutes(time);
   const end = start + service.durationMinutes;
-  if (only && !service.professional) {
+  if (only && !service.professionalId) {
     if (!freeProfessionals(service, date, start, end, busy, rules).includes(only)) {
-      throw new DomainError("slot_unavailable", `${only} não está livre nesse horário. Escolha outro.`);
+      throw new DomainError("slot_unavailable", `${nameOf(only) ?? "Você"} não está livre nesse horário. Escolha outro.`);
     }
-    return { service, professional: only };
+    return { service, professionalId: only };
   }
   if (freeProfessionals(service, date, start, end, busy, rules).length === 0) {
-    if (!service.professional) {
+    if (!service.professionalId) {
       throw new DomainError(
         "slot_unavailable",
         "Nenhum profissional está livre nesse horário (agenda cheia ou período fechado). Escolha outro.",
@@ -232,17 +232,17 @@ function adminSlot(
     const conflict = db.reservations.find((r) => {
       const other = findService(services, r.serviceId);
       if (r.id === ignoreId || isCancelled(r) || r.date !== date || !other) return false;
-      if (professionalOf(r, other) !== service.professional) return false;
+      if (professionalIdOf(r, other) !== service.professionalId) return false;
       const otherStart = toMinutes(r.time);
       return start < otherStart + other.durationMinutes && otherStart < end;
     });
     const who = db.users.find((u) => u.id === conflict?.userId)?.name ?? "outro cliente";
     throw new DomainError(
       "slot_unavailable",
-      `Esse horário bate com a reserva de ${who} às ${conflict?.time ?? time} com ${service.professional}.`,
+      `Esse horário bate com a reserva de ${who} às ${conflict?.time ?? time} com ${service.professionalName ?? "o profissional"}.`,
     );
   }
-  return { service, professional: keepOrPick(current, service, date, time, busy, rules) };
+  return { service, professionalId: keepOrPick(current, service, date, time, busy, rules) };
 }
 
 /** Estúdio marca para um cliente (pode ser em data passada, para registrar um atendimento). Devolve o id. */
@@ -267,15 +267,15 @@ export async function bookByAdmin(
     if (customer.disabledAt) throw invalid("Esse cliente está desativado. Reative a conta antes de marcar.", "customerId");
     const listed = findService(catalogOf(db).services, serviceId);
     if (!listed || !isActiveService(listed)) throw invalid("Escolha um serviço ativo.", "serviceId");
-    const only = scope.all ? undefined : scope.professional;
-    const { service, professional } = adminSlot(db, serviceId, date, time, { only });
+    const only = scope.all ? undefined : scope.professionalId;
+    const { service, professionalId } = adminSlot(db, serviceId, date, time, { only });
     const id = crypto.randomUUID();
     db.reservations.push({
       id,
       userId: customerId,
       serviceId,
       priceCents: service.priceCents,
-      professional,
+      professionalId,
       date,
       time,
       note,
@@ -302,13 +302,13 @@ export async function rescheduleByAdmin(
     if (!r || isCancelled(r) || !inScope(db, r, scope)) throw new DomainError("not_found", "Reserva não encontrada.");
     if (isPast(r, nowInStudio())) throw invalid("Esse horário já passou e não pode ser remarcado.");
     if (r.date === date && r.time === time) throw invalid("Escolha um dia ou horário diferente.");
-    const only = scope.all ? undefined : scope.professional;
-    const { professional } = adminSlot(db, r.serviceId, date, time, { ignoreId: id, current: r.professional, only });
+    const only = scope.all ? undefined : scope.professionalId;
+    const { professionalId } = adminSlot(db, r.serviceId, date, time, { ignoreId: id, current: r.professionalId, only });
     const before: StoredReservation = { ...r };
-    Object.assign(r, { date, time, professional });
+    Object.assign(r, { date, time, professionalId });
     resetReminder(db, r);
     pushReservationNotice(db, "reserva_remarcada", r, actorId, {
-      previousProfessional: professionalOf(before, findService(catalogOf(db).services, r.serviceId)),
+      previousProfessionalId: professionalIdOf(before, findService(catalogOf(db).services, r.serviceId)),
     });
     return before;
   });

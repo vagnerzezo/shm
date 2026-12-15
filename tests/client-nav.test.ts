@@ -38,18 +38,18 @@ describe("barra de cima do cliente", () => {
 
 describe("cor do profissional no serviço", () => {
   const pros: Professional[] = [
-    { name: "Heitor", color: "blue" },
-    { name: "Jimmy", color: "violet" },
+    { id: "heitor", name: "Heitor", color: "blue" },
+    { id: "jimmy", name: "Jimmy", color: "violet" },
   ];
   const svc = DEFAULT_SERVICES[0];
 
   test("usa a cor cadastrada do profissional do serviço", () => {
-    assert.equal(professionalColorOf({ ...svc, professional: "Jimmy" }, pros), "violet");
+    assert.equal(professionalColorOf({ ...svc, professionalId: "jimmy" }, pros), "violet");
   });
 
   test("sem profissional fixo ou profissional que saiu: sem cor", () => {
-    assert.equal(professionalColorOf({ ...svc, professional: undefined }, pros), null);
-    assert.equal(professionalColorOf({ ...svc, professional: "Saiu" }, pros), null);
+    assert.equal(professionalColorOf({ ...svc, professionalId: undefined }, pros), null);
+    assert.equal(professionalColorOf({ ...svc, professionalId: "saiu" }, pros), null);
   });
 });
 

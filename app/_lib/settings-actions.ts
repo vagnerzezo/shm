@@ -33,7 +33,7 @@ export async function addClosure(_prev: SettingsState, formData: FormData): Prom
   const admin = await assertAdmin();
   const start = text(formData, "inicio");
   const end = text(formData, "fim") || start;
-  const professional = text(formData, "profissional");
+  const professionalId = text(formData, "profissional");
   const reason = text(formData, "motivo");
   const today = nowInStudio().date;
 
@@ -41,7 +41,8 @@ export async function addClosure(_prev: SettingsState, formData: FormData): Prom
   if (end < start) return { error: "A data final precisa ser igual ou depois da inicial.", saved: false };
   if (end < today) return { error: "Esse período já passou.", saved: false };
   if (end > addDays(start, 365)) return { error: "O período pode ter no máximo um ano.", saved: false };
-  if (professional && !(await getCatalog()).professionals.some((p) => p.name === professional)) return { error: "Profissional inválido.", saved: false };
+  const professional = professionalId ? (await getCatalog()).professionals.find((p) => p.id === professionalId) : undefined;
+  if (professionalId && !professional) return { error: "Profissional inválido.", saved: false };
   if (reason.length < 2 || reason.length > 60) return { error: "Escreva o motivo (até 60 caracteres).", saved: false };
 
   await updateDb((db) => {
@@ -49,7 +50,7 @@ export async function addClosure(_prev: SettingsState, formData: FormData): Prom
       id: crypto.randomUUID(),
       start,
       end,
-      professional: professional || undefined,
+      professionalId: professionalId || undefined,
       reason,
       createdAt: new Date().toISOString(),
     });
@@ -58,9 +59,9 @@ export async function addClosure(_prev: SettingsState, formData: FormData): Prom
     pushNotification(db, {
       kind: "dia_fechado",
       actorId: admin.id,
-      professional: professional || undefined,
+      professionalId: professionalId || undefined,
       date: start,
-      text: `Agenda fechada: ${reason} · ${period}${professional ? ` · ${professional}` : ""}`,
+      text: `Agenda fechada: ${reason} · ${period}${professional ? ` · ${professional.name}` : ""}`,
     });
   });
   refresh();

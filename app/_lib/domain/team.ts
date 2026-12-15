@@ -1,3 +1,4 @@
+import { catalogOf } from "../catalog";
 import { readDb, updateDb } from "../db";
 import { DomainError } from "../errors";
 import { roleOf } from "../roles";
@@ -11,7 +12,9 @@ export type TeamMember = {
   name: string;
   email: string;
   role: "admin" | "barbeiro";
-  professional: string | null;
+  professionalId: string | null;
+  /** Nome do profissional ligado, para a tela. */
+  professionalName: string | null;
 };
 
 const invalid = (message: string, field: string) => new DomainError("validation", message, { [field]: message });
@@ -19,11 +22,14 @@ const invalid = (message: string, field: string) => new DomainError("validation"
 /** Admins primeiro, depois barbeiros; dentro de cada grupo, por nome. */
 export async function getTeam(): Promise<TeamMember[]> {
   const order = { admin: 0, barbeiro: 1 } as const;
-  return (await readDb()).users
+  const db = await readDb();
+  const { nameOf } = catalogOf(db);
+  return db.users
     .flatMap((u) => {
       const role = roleOf(u);
       if (role === "cliente") return [];
-      return [{ id: u.id, name: u.name, email: u.email, role, professional: u.professional ?? null }];
+      const professionalId = u.professionalId ?? null;
+      return [{ id: u.id, name: u.name, email: u.email, role, professionalId, professionalName: nameOf(professionalId) ?? null }];
     })
     .sort((a, b) => order[a.role] - order[b.role] || a.name.localeCompare(b.name, "pt-BR"));
 }
@@ -44,7 +50,7 @@ export async function setTeamMember(actorId: string, userId: string, input: { ro
     if (!target || roleOf(target) === "cliente") throw new DomainError("not_found", "Pessoa da equipe não encontrada.");
 
     if (role === "barbeiro") {
-      if (!target.professional) throw invalid("Ligue a conta a um profissional antes.", "role");
+      if (!target.professionalId) throw invalid("Ligue a conta a um profissional antes.", "role");
       // Defensivo: quem age é admin e não é o alvo, então sempre sobra um.
       if (!db.users.some((u) => u.id !== userId && roleOf(u) === "admin")) {
         throw invalid("O estúdio precisa de pelo menos um admin.", "role");

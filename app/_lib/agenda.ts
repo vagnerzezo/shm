@@ -178,7 +178,7 @@ export function legendOf(professionals: Professional[]) {
 }
 
 export function toneOf(reservation: AgendaReservation, professionals: Professional[]) {
-  const color = professionals.find((p) => p.name === reservation.service.professional)?.color ?? "neutral";
+  const color = professionals.find((p) => p.id === reservation.service.professionalId)?.color ?? "neutral";
   const tone = palette[color];
   return reservation.attendance === "faltou" ? { ...tone, event: `${tone.event} ${missedTone}` } : tone;
 }

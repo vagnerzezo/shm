@@ -15,7 +15,7 @@ export function ServiceForm({
   categories,
 }: {
   service?: Service;
-  professionals: string[];
+  professionals: { id: string; name: string }[];
   categories: string[];
 }) {
   const [state, action, pending] = useActionState(saveService, { error: null });
@@ -57,11 +57,11 @@ export function ServiceForm({
         </label>
         <label>
           <span className={labelClass}>Profissional</span>
-          <select name="profissional" defaultValue={service?.professional ?? ""} className={cn(fieldClass, "mt-1.5")}>
+          <select name="profissional" defaultValue={service?.professionalId ?? ""} className={cn(fieldClass, "mt-1.5")}>
             <option value="">Qualquer profissional</option>
             {professionals.map((p) => (
-              <option key={p} value={p}>
-                {p}
+              <option key={p.id} value={p.id}>
+                {p.name}
               </option>
             ))}
           </select>

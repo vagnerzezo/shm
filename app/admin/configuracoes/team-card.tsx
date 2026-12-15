@@ -29,7 +29,7 @@ function Person({ member, children, note }: { member: TeamMember; children: Reac
         </span>
         <span className="block truncate text-[13px] text-[#5c5c5a]">
           {member.email}
-          {member.professional && <> · {member.professional}</>}
+          {member.professionalName && <> · {member.professionalName}</>}
         </span>
         {note && <span className="block text-[13px] text-[#6b6b69]">{note}</span>}
       </span>
@@ -48,7 +48,7 @@ function MemberRow({ member }: { member: TeamMember }) {
     <li className="py-3.5 first:pt-0 last:pb-0">
       <form action={action} className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <input type="hidden" name="id" value={member.id} />
-        <Person member={member}>{!member.professional && <Badge>Sem profissional</Badge>}</Person>
+        <Person member={member}>{!member.professionalId && <Badge>Sem profissional</Badge>}</Person>
         <div
           role="radiogroup"
           aria-label={`Papel de ${member.name}`}
@@ -56,7 +56,7 @@ function MemberRow({ member }: { member: TeamMember }) {
         >
           {ROLES.map((r) => {
             const active = member.role === r.id;
-            const blocked = r.id === "barbeiro" && !member.professional;
+            const blocked = r.id === "barbeiro" && !member.professionalId;
             return (
               <button
                 key={r.id}

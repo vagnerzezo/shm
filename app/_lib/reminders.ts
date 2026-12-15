@@ -5,7 +5,7 @@ import { sendReminderEmail } from "./email-templates/send";
 import { reminderWhen } from "./reminder-when";
 import { pushEnabled, sendToUsers, type PushMessage } from "./push/dispatch";
 import { activePushSubscriptions } from "./push/subscriptions";
-import { professionalOf } from "./reservations";
+import { professionalIdOf } from "./reservations";
 import { findService } from "./services";
 
 // Lembrete do horário ao cliente. Uma rodada a cada 15 minutos (Vercel
@@ -78,11 +78,11 @@ export async function runReminders(
   const push = pushEnabled();
   if ((!push && !emailReady) || !reminderSettingsOf(await readDb()).enabled) return { sent: 0 };
   const due = await updateDb((db) => {
-    const { services } = catalogOf(db);
+    const { services, nameOf } = catalogOf(db);
     return dueReminders(db, now).map((r) => {
       r.reminderSentAt = now.toISOString();
       const service = findService(services, r.serviceId);
-      const professional = professionalOf(r, service) ?? undefined;
+      const professional = nameOf(professionalIdOf(r, service));
       const message: PushMessage = {
         userId: r.userId,
         payload: {

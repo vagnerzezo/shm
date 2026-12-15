@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { canOpen } from "@/app/_lib/access";
 import { requireBarberPage } from "@/app/_lib/auth";
 import { addDays, formatLongDate, formatWeekday, nowInStudio, toMinutes, toTime } from "@/app/_lib/availability";
+import { professionalNameOf } from "@/app/_lib/catalog";
 import { getBarberAgenda } from "@/app/_lib/domain/barber";
 import { formatPhone, oneParam } from "@/app/_lib/format";
 import { statusOf } from "@/app/_lib/reservations";
@@ -36,13 +37,13 @@ export default async function BarbeiroPage(props: PageProps<"/barbeiro">) {
   if (me.role === "barbeiro" && canOpen(me, "agenda")) redirect("/admin/agenda");
   const now = nowInStudio();
   const date = parseDate(oneParam((await props.searchParams).data), now.date);
-  const reservations = await getBarberAgenda(me.professional, date, date);
+  const [reservations, myName] = await Promise.all([getBarberAgenda(me.professionalId, date, date), professionalNameOf(me.professionalId)]);
   const dayHref = (d: string) => (d === now.date ? "/barbeiro" : `/barbeiro?data=${d}`);
 
   return (
     <>
       <PanelHeader>
-        <PageTitle title="Minha agenda" description={`Horários de ${me.professional}.`} />
+        <PageTitle title="Minha agenda" description={`Horários de ${myName ?? "você"}.`} />
       </PanelHeader>
 
       <nav aria-label="Dia" className="mt-6 flex items-center gap-3">

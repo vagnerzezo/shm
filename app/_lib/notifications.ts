@@ -5,7 +5,7 @@ import { catalogOf } from "./catalog";
 import { customersFrom } from "./customers";
 import { readDb, updateDb, type Db, type Notification, type StoredReservation } from "./db";
 import { shortDate } from "./format";
-import { agendaFrom, professionalOf, statusOf } from "./reservations";
+import { agendaFrom, professionalIdOf, statusOf } from "./reservations";
 import { findService } from "./services";
 import type { Customer } from "./roles";
 
@@ -32,9 +32,9 @@ export function pushNotification(db: Db, n: Omit<Notification, "id" | "at">): vo
 export function isForUser(n: Notification, user: Customer): boolean {
   if (n.actorId && n.actorId === user.id) return false;
   if (user.role === "admin") return true;
-  if (user.role !== "barbeiro" || !user.professional || ADMIN_ONLY.has(n.kind)) return false;
-  if (n.kind === "dia_fechado") return !n.professional || n.professional === user.professional;
-  return n.professional === user.professional;
+  if (user.role !== "barbeiro" || !user.professionalId || ADMIN_ONLY.has(n.kind)) return false;
+  if (n.kind === "dia_fechado") return !n.professionalId || n.professionalId === user.professionalId;
+  return n.professionalId === user.professionalId;
 }
 
 /**
@@ -47,7 +47,7 @@ export function pushReservationNotice(
   kind: "reserva_marcada" | "reserva_remarcada" | "reserva_cancelada",
   r: StoredReservation,
   actorId: string | undefined,
-  options: { customerName?: string; keepCustomer?: boolean; previousProfessional?: string | null } = {},
+  options: { customerName?: string; keepCustomer?: boolean; previousProfessionalId?: string | null } = {},
 ): void {
   const service = findService(catalogOf(db).services, r.serviceId);
   const customerName = options.customerName ?? db.users.find((u) => u.id === r.userId)?.name ?? "Cliente";
@@ -59,7 +59,7 @@ export function pushReservationNotice(
   const text = byCustomer
     ? `${customerName} ${verb} ${what} · ${when}`
     : `${actor.name.split(" ")[0]} ${verb} ${what} para ${customerName} · ${when}`;
-  const professional = professionalOf(r, service) ?? undefined;
+  const professionalId = professionalIdOf(r, service) ?? undefined;
   const notice = {
     kind,
     actorId,
@@ -68,10 +68,10 @@ export function pushReservationNotice(
     date: r.date,
     text,
   };
-  pushNotification(db, { ...notice, professional });
+  pushNotification(db, { ...notice, professionalId });
   // Remarcação que trocou de profissional: quem atendia também fica sabendo (o horário saiu da agenda dele).
-  const previous = options.previousProfessional ?? undefined;
-  if (previous && previous !== professional) pushNotification(db, { ...notice, professional: previous });
+  const previous = options.previousProfessionalId ?? undefined;
+  if (previous && previous !== professionalId) pushNotification(db, { ...notice, professionalId: previous });
 }
 
 const DAY_MS = 86_400_000;
@@ -116,7 +116,7 @@ export function hrefOf(n: Notification, current?: { date: string; cancelledAt?: 
  * semana sem veio/faltou. Mais recentes primeiro, até 30.
  */
 export async function getBell(user: Customer, preloaded?: Db): Promise<{ unseen: number; items: BellItem[] }> {
-  const staff = user.role === "admin" || (user.role === "barbeiro" && Boolean(user.professional));
+  const staff = user.role === "admin" || (user.role === "barbeiro" && Boolean(user.professionalId));
   if (!staff) return { unseen: 0, items: [] };
   const scope = scopeOf(user);
   // A moldura do painel passa o banco que já leu: uma leitura só por tela.

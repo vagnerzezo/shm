@@ -14,10 +14,10 @@ export async function requireAuth(roles?: Role[]): Promise<Customer> {
 }
 
 /** Rotas de barbeiro: conta `barbeiro`, ou admin ligado a um profissional. */
-export async function requireBarber(): Promise<Customer & { professional: string }> {
+export async function requireBarber(): Promise<Customer & { professionalId: string }> {
   const user = await requireAuth();
-  if ((user.role !== "barbeiro" && user.role !== "admin") || !user.professional) {
+  if ((user.role !== "barbeiro" && user.role !== "admin") || !user.professionalId) {
     throw new DomainError("forbidden", "Sua conta não tem agenda de profissional.");
   }
-  return { ...user, professional: user.professional };
+  return { ...user, professionalId: user.professionalId };
 }

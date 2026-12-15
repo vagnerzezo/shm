@@ -52,7 +52,7 @@ function sortCustomers(list: CustomerSummary[], sort: Sort) {
 }
 
 export default async function ClientesPage(props: PageProps<"/admin/clientes">) {
-  const { scope } = await requireMenu("clientes", "/admin/clientes");
+  const { scope, myName } = await requireMenu("clientes", "/admin/clientes");
   const params = await props.searchParams;
   const q = one(params.q).slice(0, 100);
   const sort: Sort = sorts.some((s) => s.id === one(params.ordem)) ? (one(params.ordem) as Sort) : "nome";
@@ -178,7 +178,7 @@ export default async function ClientesPage(props: PageProps<"/admin/clientes">) 
           description={
             scope.all
               ? "Cadastro, contato e histórico de cada cliente."
-              : `Quem você já atendeu (${scope.professional}). Clientes novos aparecem aqui depois do primeiro atendimento.`
+              : `Quem você já atendeu (${myName}). Clientes novos aparecem aqui depois do primeiro atendimento.`
           }
         />
       </PanelHeader>

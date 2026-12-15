@@ -57,7 +57,7 @@ export async function ClientHome({ customer }: { customer: Customer }) {
                   <span className="block text-lg font-bold break-words lg:text-[26px] lg:leading-tight">{next.service.name}</span>
                   <span className="block text-sm text-white/80 lg:mt-1 lg:text-base">
                     {next.time} – {endTime(next.time, next.service.durationMinutes)} · {formatDuration(next.service.durationMinutes)}
-                    {next.service.professional && <span className="max-lg:hidden"> · {next.service.professional}</span>}
+                    {next.service.professionalName && <span className="max-lg:hidden"> · {next.service.professionalName}</span>}
                   </span>
                   <span className="block text-sm text-white/80 lg:text-base">
                     {formatPrice(next.service.priceCents)} · pagamento no dia

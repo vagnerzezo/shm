@@ -15,44 +15,44 @@ import { runMarketing } from "../app/_lib/marketing";
 
 const base = { phone: "", consent: undefined };
 const admin = toCustomer({ ...base, id: "adm", name: "Admin", email: "a@shm.test", role: "admin" });
-const heitor = toCustomer({ ...base, id: "hei", name: "Heitor", email: "h@shm.test", role: "barbeiro", professional: "Heitor" });
-const jimmy = toCustomer({ ...base, id: "jim", name: "Jimmy", email: "j@shm.test", role: "barbeiro", professional: "Jimmy" });
+const heitor = toCustomer({ ...base, id: "hei", name: "Heitor", email: "h@shm.test", role: "barbeiro", professionalId: "heitor" });
+const jimmy = toCustomer({ ...base, id: "jim", name: "Jimmy", email: "j@shm.test", role: "barbeiro", professionalId: "jimmy" });
 const n = (over: Partial<Notification>): Notification => ({ id: "n", kind: "reserva_marcada", at: "2026-11-20T12:00:00.000Z", text: "x", ...over });
 
 describe("quem recebe cada aviso", () => {
   test("reserva do Heitor: admin e Heitor recebem; Jimmy não", () => {
-    const r = n({ kind: "reserva_marcada", professional: "Heitor", actorId: "cli" });
+    const r = n({ kind: "reserva_marcada", professionalId: "heitor", actorId: "cli" });
     assert.deepEqual([isForUser(r, admin), isForUser(r, heitor), isForUser(r, jimmy)], [true, true, false]);
   });
 
   test("ninguém é avisado do que fez", () => {
-    assert.equal(isForUser(n({ kind: "reserva_cancelada", professional: "Heitor", actorId: "hei" }), heitor), false);
-    assert.equal(isForUser(n({ kind: "reserva_marcada", professional: "Heitor", actorId: "adm" }), admin), false);
-    assert.equal(isForUser(n({ kind: "reserva_marcada", professional: "Heitor", actorId: "adm" }), heitor), true);
+    assert.equal(isForUser(n({ kind: "reserva_cancelada", professionalId: "heitor", actorId: "hei" }), heitor), false);
+    assert.equal(isForUser(n({ kind: "reserva_marcada", professionalId: "heitor", actorId: "adm" }), admin), false);
+    assert.equal(isForUser(n({ kind: "reserva_marcada", professionalId: "heitor", actorId: "adm" }), heitor), true);
   });
 
   test("admin é avisado do que outro admin fez (decidido com o dono em 2026-11-25)", () => {
     const admin2 = toCustomer({ ...base, id: "adm2", name: "Outro", email: "o@shm.test", role: "admin" });
-    const r = n({ kind: "reserva_cancelada", professional: "Jimmy", actorId: "adm2" });
+    const r = n({ kind: "reserva_cancelada", professionalId: "jimmy", actorId: "adm2" });
     assert.deepEqual([isForUser(r, admin), isForUser(r, admin2)], [true, false]);
   });
 
   test("dia fechado: barbeiro recebe o dele e o do estúdio todo; admin não (foi ele)", () => {
-    assert.equal(isForUser(n({ kind: "dia_fechado", professional: "Heitor", actorId: "adm" }), heitor), true);
+    assert.equal(isForUser(n({ kind: "dia_fechado", professionalId: "heitor", actorId: "adm" }), heitor), true);
     assert.equal(isForUser(n({ kind: "dia_fechado", actorId: "adm" }), jimmy), true);
-    assert.equal(isForUser(n({ kind: "dia_fechado", professional: "Heitor", actorId: "adm" }), jimmy), false);
+    assert.equal(isForUser(n({ kind: "dia_fechado", professionalId: "heitor", actorId: "adm" }), jimmy), false);
   });
 
   test("avisos só do admin: cliente novo e falhas", () => {
     for (const kind of ["cliente_novo", "falha_marketing", "falha_email"] as const) {
       assert.equal(isForUser(n({ kind }), admin), true, kind);
-      assert.equal(isForUser(n({ kind, professional: "Heitor" }), heitor), false, kind);
+      assert.equal(isForUser(n({ kind, professionalId: "heitor" }), heitor), false, kind);
     }
   });
 
   test("cliente nunca recebe", () => {
     const cli = toCustomer({ ...base, id: "c", name: "C", email: "c@shm.test" });
-    assert.equal(isForUser(n({ professional: "Heitor" }), cli), false);
+    assert.equal(isForUser(n({ professionalId: "heitor" }), cli), false);
   });
 });
 
@@ -82,8 +82,8 @@ describe("acontecimentos viram avisos", () => {
     const [id] = await bookForCustomer(USERS.cliente.id, [{ serviceId: "corte-heitor", date: day, time: "10:00" }]);
     const n = await last();
     assert.deepEqual(
-      { kind: n!.kind, professional: n!.professional, customerId: n!.customerId, actorId: n!.actorId, reservationId: n!.reservationId, date: n!.date },
-      { kind: "reserva_marcada", professional: "Heitor", customerId: USERS.cliente.id, actorId: USERS.cliente.id, reservationId: id, date: day },
+      { kind: n!.kind, professionalId: n!.professionalId, customerId: n!.customerId, actorId: n!.actorId, reservationId: n!.reservationId, date: n!.date },
+      { kind: "reserva_marcada", professionalId: "heitor", customerId: USERS.cliente.id, actorId: USERS.cliente.id, reservationId: id, date: day },
     );
     assert.match(n!.text, /Cliente Teste marcou Corte com Heitor/);
   });
@@ -91,7 +91,7 @@ describe("acontecimentos viram avisos", () => {
   test("serviço sem profissional fixo: aviso vai para quem atende", async () => {
     const [id] = await bookForCustomer(USERS.cliente.id, [{ serviceId: "barba-pigmentacao", date: day, time: "10:00" }]);
     const r = (await readDb()).reservations.find((x) => x.id === id)!;
-    assert.equal((await last())!.professional, r.professional);
+    assert.equal((await last())!.professionalId, r.professionalId);
   });
 
   test("cliente remarca e cancela", async () => {
@@ -125,7 +125,7 @@ describe("acontecimentos viram avisos", () => {
     await bookForCustomer(USERS.cliente2.id, [{ serviceId: "corte-jimmy", date: day, time: "10:00" }]);
     await deleteOwnAccount(USERS.cliente2.id, PASSWORD);
     const n = (await last())!;
-    assert.deepEqual([n.kind, n.professional, n.customerId], ["reserva_cancelada", "Jimmy", undefined]);
+    assert.deepEqual([n.kind, n.professionalId, n.customerId], ["reserva_cancelada", "jimmy", undefined]);
     assert.match(n.text, /Cliente Dois/);
   });
 
@@ -133,7 +133,7 @@ describe("acontecimentos viram avisos", () => {
     await bookForCustomer(USERS.cliente2.id, [{ serviceId: "corte-heitor", date: day, time: "11:00" }]);
     assert.equal(await deleteCustomerByAdmin(USERS.cliente2.id, USERS.admin.id), true);
     const n = (await last())!;
-    assert.deepEqual([n.kind, n.professional, n.customerId, n.actorId], ["reserva_cancelada", "Heitor", undefined, USERS.admin.id]);
+    assert.deepEqual([n.kind, n.professionalId, n.customerId, n.actorId], ["reserva_cancelada", "heitor", undefined, USERS.admin.id]);
     assert.match(n.text, /Admin cancelou Corte com Heitor para Cliente Dois/);
     assert.equal((await readDb()).users.some((u) => u.id === USERS.cliente2.id), false);
   });
@@ -153,7 +153,7 @@ describe("leitura do sino", () => {
   beforeEach(resetTestDb);
   const day = addDays(nowInStudio().date, 5);
   const me = async (id: string) => toCustomer((await readDb()).users.find((u) => u.id === id)!);
-  const heitorScope = { all: false as const, professional: "Heitor", userId: USERS.heitor.id };
+  const heitorScope = { all: false as const, professionalId: "heitor", userId: USERS.heitor.id };
 
   test("barbeiro não vê o que ele mesmo fez; o admin vê", async () => {
     await bookByAdmin({ customerId: USERS.cliente.id, serviceId: "corte-heitor", date: day, time: "10:00" }, heitorScope, USERS.heitor.id);
@@ -217,13 +217,13 @@ describe("leitura do sino", () => {
   test("aviso que muda de horário volta a ser novo; chave inválida é ignorada", async () => {
     const past = nowInStudio().date;
     await updateDb((db) => {
-      db.reservations.push({ id: "p1", userId: USERS.cliente.id, serviceId: "corte-heitor", professional: "Heitor", date: past, time: "00:00" });
+      db.reservations.push({ id: "p1", userId: USERS.cliente.id, serviceId: "corte-heitor", professionalId: "heitor", date: past, time: "00:00" });
     });
     const item = (await getBell(await me(USERS.heitor.id))).items.find((i) => i.id === "confirme-quem-veio")!;
     await markBellItemRead(USERS.heitor.id, item.key);
     assert.equal((await getBell(await me(USERS.heitor.id))).items.find((i) => i.id === item.id)!.unseen, false);
     await updateDb((db) => {
-      db.reservations.push({ id: "p2", userId: USERS.cliente.id, serviceId: "corte-heitor", professional: "Heitor", date: past, time: "00:30" });
+      db.reservations.push({ id: "p2", userId: USERS.cliente.id, serviceId: "corte-heitor", professionalId: "heitor", date: past, time: "00:30" });
     });
     assert.equal((await getBell(await me(USERS.heitor.id))).items.find((i) => i.id === item.id)!.unseen, true);
     await markBellItemRead(USERS.heitor.id, "x".repeat(500));
@@ -258,7 +258,7 @@ describe("leitura do sino", () => {
   test("confirme quem veio: um item com a contagem", async () => {
     const past = nowInStudio().date;
     await updateDb((db) => {
-      db.reservations.push({ id: "p1", userId: USERS.cliente.id, serviceId: "corte-heitor", professional: "Heitor", date: past, time: "00:00" });
+      db.reservations.push({ id: "p1", userId: USERS.cliente.id, serviceId: "corte-heitor", professionalId: "heitor", date: past, time: "00:00" });
     });
     const items = (await getBell(await me(USERS.heitor.id))).items.filter((i) => i.text.startsWith("Confirme quem veio"));
     assert.equal(items.length, 1);
@@ -293,7 +293,7 @@ describe("correções da revisão final", () => {
     await bookForCustomer(USERS.cliente2.id, [{ serviceId: "corte-heitor", date: day, time: "15:00" }]);
     await rescheduleForCustomer(USERS.cliente.id, id, day, "15:00");
     const notices = (await readDb()).notifications.filter((n) => n.reservationId === id && n.kind === "reserva_remarcada");
-    assert.deepEqual(notices.map((n) => n.professional).sort(), ["Heitor", "Jimmy"]);
+    assert.deepEqual(notices.map((n) => n.professionalId).sort(), ["heitor", "jimmy"]);
   });
 });
 

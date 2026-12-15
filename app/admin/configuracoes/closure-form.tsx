@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 const fieldClass = cn(baseField, "mt-1.5");
 const reasons = ["Férias", "Feriado", "Folga", "Evento", "Manutenção"];
 
-export function ClosureForm({ today, professionals }: { today: string; professionals: string[] }) {
+export function ClosureForm({ today, professionals }: { today: string; professionals: { id: string; name: string }[] }) {
   const [state, action, pending] = useActionState(addClosure, { error: null, saved: false });
   // Só para o mínimo do campo "Até"; o formulário em si não é controlado e limpa ao salvar.
   const [start, setStart] = useState("");
@@ -44,8 +44,8 @@ export function ClosureForm({ today, professionals }: { today: string; professio
         <select name="profissional" defaultValue="" className={fieldClass}>
           <option value="">Estúdio todo</option>
           {professionals.map((p) => (
-            <option key={p} value={p}>
-              Só {p}
+            <option key={p.id} value={p.id}>
+              Só {p.name}
             </option>
           ))}
         </select>

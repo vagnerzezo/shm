@@ -90,7 +90,7 @@ const catalog = [
     tests: [
       'const all = json.categories.flatMap((c) => c.services);',
       'pm.test("9 serviços ativos em categorias", () => { pm.expect(all).to.have.length(9); pm.expect(json.categories.map((c) => c.name)).to.eql(["Heitor", "Barbearia"]); });',
-      'pm.test("formato do serviço", () => pm.expect(all.find((s) => s.id === "corte-heitor")).to.eql({ id: "corte-heitor", name: "Corte com Heitor", durationMinutes: 45, priceCents: 7000, professional: "Heitor" }));',
+      'pm.test("formato do serviço", () => pm.expect(all.find((s) => s.id === "corte-heitor")).to.eql({ id: "corte-heitor", name: "Corte com Heitor", durationMinutes: 45, priceCents: 7000, professional: "Heitor", professionalId: "heitor" }));',
       'pm.test("sem profissional fixo vem null", () => pm.expect(all.find((s) => s.id === "corte-esfoliacao").professional).to.eql(null));',
     ],
   }],
@@ -124,7 +124,7 @@ const reservations = [
     auth: "clientToken", body: { items: [item("10:00")], note: "  Primeira vez  " }, status: 201,
     tests: [
       'const r = json.reservations[0];',
-      'pm.test("uma reserva no formato público", () => { pm.expect(json.reservations).to.have.length(1); pm.expect(r).to.include({ date: pm.collectionVariables.get("day"), time: "10:00", endTime: "10:45", status: "agendado", note: "Primeira vez" }); pm.expect(r.service).to.eql({ id: "corte-heitor", name: "Corte com Heitor", durationMinutes: 45, priceCents: 7000, professional: "Heitor" }); pm.expect(r).to.not.have.property("userId"); });',
+      'pm.test("uma reserva no formato público", () => { pm.expect(json.reservations).to.have.length(1); pm.expect(r).to.include({ date: pm.collectionVariables.get("day"), time: "10:00", endTime: "10:45", status: "agendado", note: "Primeira vez" }); pm.expect(r.service).to.eql({ id: "corte-heitor", name: "Corte com Heitor", durationMinutes: 45, priceCents: 7000, professional: "Heitor", professionalId: "heitor" }); pm.expect(r).to.not.have.property("userId"); });',
       'pm.collectionVariables.set("reservationId", r.id);',
     ],
   }],

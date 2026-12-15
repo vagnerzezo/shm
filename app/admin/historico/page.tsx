@@ -20,7 +20,7 @@ import {
   statuses,
   summarize,
 } from "@/app/_lib/history";
-import { getAgenda, professionalOf, statusOf, type ReservationStatus } from "@/app/_lib/reservations";
+import { getAgenda, professionalIdOf, statusOf, type ReservationStatus } from "@/app/_lib/reservations";
 import { formatPrice, PROFESSIONAL_DOT } from "@/app/_lib/services";
 import { cn } from "@/lib/utils";
 
@@ -36,7 +36,7 @@ function StatusBadge({ status }: { status: ReservationStatus }) {
 }
 
 export default async function HistoricoPage(props: PageProps<"/admin/historico">) {
-  const { scope } = await requireMenu("historico", "/admin/historico");
+  const { scope, myName } = await requireMenu("historico", "/admin/historico");
   const filters = parseFilters(await props.searchParams);
   const now = nowInStudio();
 
@@ -60,8 +60,8 @@ export default async function HistoricoPage(props: PageProps<"/admin/historico">
     { label: "Realizados", value: String(stats.done) },
     { label: "Faltas", value: String(stats.missed), extra: ` · ${missedPct}%` },
   ];
-  const dotOf = (name: string | null) => {
-    const color = professionals.find((p) => p.name === name)?.color;
+  const dotOf = (id: string | null) => {
+    const color = professionals.find((p) => p.id === id)?.color;
     return color ? PROFESSIONAL_DOT[color] : "bg-[#78716c]";
   };
   const struck = (status: ReservationStatus) => status === "faltou" || status === "cancelada";
@@ -86,7 +86,7 @@ export default async function HistoricoPage(props: PageProps<"/admin/historico">
           <AutoSubmitSelect name="profissional" defaultValue={filters.profissional} className={cn(fieldClass, "h-10 rounded-[10px] font-semibold lg:w-auto")}>
             <option value="">Todos os profissionais</option>
             {professionals.map((p) => (
-              <option key={p.name} value={p.name}>
+              <option key={p.id} value={p.id}>
                 {p.name}
               </option>
             ))}
@@ -142,7 +142,7 @@ export default async function HistoricoPage(props: PageProps<"/admin/historico">
         <PageTitle
           title="Histórico"
           description={
-            scope.all ? "Todos os horários marcados, com situação e valor." : `Seus horários (${scope.professional}), com situação e valor.`
+            scope.all ? "Todos os horários marcados, com situação e valor." : `Seus horários (${myName}), com situação e valor.`
           }
         />
       </PanelHeader>
@@ -269,7 +269,8 @@ export default async function HistoricoPage(props: PageProps<"/admin/historico">
                 <tbody className="divide-y divide-[#f0efee]">
                   {visible.map((r) => {
                     const status = statusOf(r, now);
-                    const pro = professionalOf(r, r.service);
+                    const pro = professionalIdOf(r, r.service);
+                    const proName = r.service.professionalName;
                     return (
                       <tr key={r.id} className="transition hover:bg-[#fafaf9]">
                         <td className="px-4 py-3">
@@ -300,7 +301,7 @@ export default async function HistoricoPage(props: PageProps<"/admin/historico">
                           <td className="px-4 py-3">
                             <span className="flex items-center gap-1.5 whitespace-nowrap">
                               <span className={cn("size-2 rounded-full", dotOf(pro))} />
-                              {pro ?? "Sem profissional"}
+                              {proName ?? "Sem profissional"}
                             </span>
                           </td>
                         )}

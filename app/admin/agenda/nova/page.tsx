@@ -34,7 +34,7 @@ export default async function NovaReservaPage(props: PageProps<"/admin/agenda/no
   ]);
   // Barbeiro: só os serviços que ele atende (fixos dele ou sem profissional fixo).
   const services = catalog.services.filter(
-    (s) => isActiveService(s) && (scope.all || !s.professional || s.professional === scope.professional),
+    (s) => isActiveService(s) && (scope.all || !s.professionalId || s.professionalId === scope.professionalId),
   );
 
   return (

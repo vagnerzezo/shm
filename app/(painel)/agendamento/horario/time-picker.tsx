@@ -49,7 +49,7 @@ function ServiceCard({ service, carry, reschedule, className }: Pick<Props, "ser
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-bold">{service.name}</span>
         <span className="block text-[13px] text-[#5c5c5a]">
-          {[service.professional, formatDuration(service.durationMinutes), formatPrice(service.priceCents)].filter(Boolean).join(" · ")}
+          {[service.professionalName, formatDuration(service.durationMinutes), formatPrice(service.priceCents)].filter(Boolean).join(" · ")}
         </span>
         {reschedule && (
           <span className="block text-[13px] text-[#5c5c5a]">

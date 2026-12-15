@@ -37,7 +37,7 @@ inclusive o barbeiro em `/conta`. Login, boas-vindas e visitante sem conta não 
 - Sidebar branca de 248 px: logo (128 px), botão preto "Novo agendamento", itens em lista
   (Início, Agendar, Reservas, Mensagens com contador), rodapé com iniciais, nome,
   "Meus dados" e botão Sair.
-- Conteúdo com padding 40×48 px, largura máxima 1192 px.
+- Conteúdo com padding 32×40 px e a largura toda, igual ao painel (antes: largura máxima 1192 px centralizada; trocado em 2026-12-15 porque sobrava borda grande nas telas largas).
 
 A faixa "Instale o app do estúdio" continua no alto, só no celular.
 

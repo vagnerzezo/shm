@@ -32,7 +32,7 @@ export async function ClientFrame({ children }: { children: ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-y-auto">
         <ClientTopBar studioName={studio.name} />
-        <main className="mx-auto flex w-full max-w-[1192px] flex-1 flex-col px-4 pt-5 pb-6 lg:px-12 lg:py-10">
+        <main className="flex w-full flex-1 flex-col px-4 pt-5 pb-6 lg:px-10 lg:py-8">
           {/* Convite para instalar o app (só no celular, se ainda não instalou). */}
           <ClientInstallBanner />
           {children}

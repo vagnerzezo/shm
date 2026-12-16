@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import { addDays, nowInStudio } from "../app/_lib/availability";
-import { readDb, updateDb, type StoredReservation } from "../app/_lib/db";
+import { dbQueryCount, readDb, updateDb, type StoredReservation } from "../app/_lib/db";
 import { rescheduleByAdmin, rescheduleForCustomer } from "../app/_lib/domain/bookings";
 import { setPushSender, waitForPush } from "../app/_lib/push/dispatch";
 import { savePushSubscription } from "../app/_lib/push/subscriptions";
@@ -97,6 +97,32 @@ describe("lembrete: quem está na hora", () => {
     });
     assert.deepEqual(await runReminders(at(day, "12:00")), { sent: 0 });
     assert.equal((await readDb()).reservations[0].reminderSentAt, undefined);
+  });
+
+  test("lembrete desligado: a rodada faz uma consulta só", async () => {
+    await updateDb((db) => {
+      db.reminder = { enabled: false, minutesBefore: 60 };
+    });
+    const start = dbQueryCount();
+    await runReminders(at(day, "12:00"));
+    assert.equal(dbQueryCount() - start, 1);
+  });
+
+  test("duas rodadas ao mesmo tempo enviam uma vez", async () => {
+    const runs = await Promise.all([runReminders(at(day, "12:00")), runReminders(at(day, "12:00"))]);
+    assert.equal(runs[0].sent + runs[1].sent, 1);
+    await waitForPush();
+    assert.equal(sent.length, 1);
+  });
+
+  test("antecedência de 1 dia: lembra na véspera, sem pegar outros dias", async () => {
+    await updateDb((db) => {
+      db.reminder = { enabled: true, minutesBefore: 1440 };
+      db.reservations.push({ id: "longe", userId: cliente, serviceId: "corte-heitor", professionalId: "heitor", date: addDays(day, 5), time: "13:00" });
+    });
+    assert.deepEqual(await runReminders(at(addDays(day, -1), "12:30")), { sent: 1 });
+    await waitForPush();
+    assert.deepEqual(sent.map((s) => s.payload.tag), ["lembrete-r1"]);
   });
 
   test("sem aparelho inscrito: vai por e-mail; com aparelho, só no celular", async () => {

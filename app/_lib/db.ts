@@ -280,7 +280,10 @@ const DEFAULT_MARKETING: MarketingSettings = { email: { enabled: false }, mensag
 const g = globalThis as unknown as { shmPool?: Pool };
 // Um pool por processo (o `next dev` recarrega módulos, então fica no globalThis).
 const pool = (g.shmPool ??= new Pool({ connectionString: process.env.DATABASE_URL, max: 5 }));
-export const orm = drizzle(pool, { casing: "snake_case" });
+let queries = 0;
+export const orm = drizzle(pool, { casing: "snake_case", logger: { logQuery: () => void queries++ } });
+/** Quantas consultas este processo já mandou ao banco (testes: medir que uma rotina não consulta à toa). */
+export const dbQueryCount = () => queries;
 type Tx = Parameters<Parameters<typeof orm.transaction>[0]>[0];
 
 type ListField =
@@ -452,6 +455,7 @@ function listSql(table: PgTable, filter: SQL | true): SQL {
 export async function readParts<K extends DbPart = never, S extends SettingKey = never>(
   lists: { [P in K]: SQL | true },
   settings: readonly S[] = [],
+  runner: Pick<Tx, "execute"> = orm,
 ): Promise<Pick<Db, Extract<K, keyof Db> | S>> {
   const pieces = LISTS.filter(({ field }) => field in lists).map(
     ({ field, table }) => sql`${sql.raw(`'${field}'`)}, ${listSql(table, (lists as Record<string, SQL | true>)[field])}`,
@@ -461,7 +465,7 @@ export async function readParts<K extends DbPart = never, S extends SettingKey =
     pieces.push(sql`'settings', (select coalesce(json_object_agg(key, value), '{}'::json) from settings where key in (${keys}))`);
   }
   if (!pieces.length) return {} as Pick<Db, Extract<K, keyof Db> | S>;
-  const result = await orm.execute(sql`select json_build_object(${sql.join(pieces, sql`, `)}) as db`);
+  const result = await runner.execute(sql`select json_build_object(${sql.join(pieces, sql`, `)}) as db`);
   const raw = (result.rows[0] as { db: Record<string, unknown> }).db;
   const out: Record<string, unknown> = {};
   for (const { field, table, nulls } of LISTS) {
@@ -476,28 +480,70 @@ export async function readParts<K extends DbPart = never, S extends SettingKey =
   return out as Pick<Db, Extract<K, keyof Db> | S>;
 }
 
+/** Trava das gravações do banco inteiro (`updateDb`). As parciais a pegam compartilhada. */
+const GLOBAL_LOCK = 7243001;
+
+/** Avisos novos vão também para o celular. Import dinâmico: push/dispatch usa notifications.ts, que usa este arquivo. */
+function pushCreated(before: Pick<Db, "notifications">, after: Pick<Db, "notifications">) {
+  const old = new Set((before.notifications ?? []).map((n) => n.id));
+  const created = (after.notifications ?? []).filter((n) => !old.has(n.id));
+  if (created.length) schedulePush(() => import("./push/dispatch").then((m) => m.sendPush(created)));
+}
+
 /**
- * Aplica `change` ao banco numa transação. A trava faz as gravações
- * acontecerem uma de cada vez, mesmo com vários servidores (serverless).
+ * Aplica `change` ao banco inteiro numa transação. A trava faz estas gravações
+ * acontecerem uma de cada vez, mesmo com vários servidores (serverless), e
+ * esperar as gravações parciais (`updateParts`) em andamento. Para ações raras.
  */
 export async function updateDb<T>(change: (db: Db) => T): Promise<T> {
-  let created: Notification[] = [];
+  let before!: Db;
+  let db!: Db;
   const result = await orm.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(7243001)`);
-    const before = await load(tx);
-    const db = structuredClone(before);
+    await tx.execute(sql`select pg_advisory_xact_lock(${GLOBAL_LOCK})`);
+    before = await load(tx);
+    db = structuredClone(before);
     const result = change(db);
     await save(tx, before, db);
-    const old = new Set(before.notifications.map((n) => n.id));
-    created = db.notifications.filter((n) => !old.has(n.id));
     return result;
   });
-  // Avisos novos vão também para o celular. Import dinâmico: push/dispatch
-  // usa notifications.ts, que usa este arquivo.
-  if (created.length) {
-    const notices = created;
-    schedulePush(() => import("./push/dispatch").then((m) => m.sendPush(notices)));
-  }
+  pushCreated(before, db);
+  return result;
+}
+
+/** Filtro dos avisos para `updateParts`: só os vencidos, que `pushNotification` apaga ao criar um novo. */
+export function expiredNotices(now = Date.now()): SQL {
+  return sql`${col(t.notifications, "at")} < ${new Date(now - 30 * 86_400_000).toISOString()}`;
+}
+
+/**
+ * Como `updateDb`, mas carrega e grava só as partes pedidas (mesmos filtros de
+ * `readParts`). Uma linha que não foi carregada nunca é alterada nem apagada.
+ *
+ * `locks`: chaves que esta gravação trava (ex.: "agenda|heitor|2026-12-20").
+ * Gravações com chaves diferentes rodam ao mesmo tempo; com a mesma, uma de
+ * cada vez. Todas esperam um `updateDb` em andamento (e ele espera por elas).
+ */
+export async function updateParts<K extends DbPart = never, S extends SettingKey = never, T = void>(
+  lists: { [P in K]: SQL | true },
+  settings: readonly S[],
+  locks: readonly string[],
+  change: (db: Pick<Db, Extract<K, keyof Db> | S>) => T,
+): Promise<T> {
+  let before!: Pick<Db, Extract<K, keyof Db> | S>;
+  let db!: Pick<Db, Extract<K, keyof Db> | S>;
+  const result = await orm.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock_shared(${GLOBAL_LOCK})`);
+    // Ordem fixa: duas gravações com as mesmas chaves nunca se travam em cruz.
+    for (const key of [...new Set(locks)].sort()) {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${key}))`);
+    }
+    before = await readParts(lists, settings, tx);
+    db = structuredClone(before);
+    const result = change(db);
+    await save(tx, before as Db, db as Db);
+    return result;
+  });
+  pushCreated(before as Db, db as Db);
   return result;
 }
 

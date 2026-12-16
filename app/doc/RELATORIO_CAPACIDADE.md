@@ -178,3 +178,45 @@ Os itens 1, 2, 3 e 7 resolvem pouco sozinhos. **O item 4 é o que muda o resulta
 5. **Resend:** grátis atende; Pro só se houver campanhas grandes.
 
 Preços dos planos pagos: conferir no painel de cada serviço (veja `RELATORIO_FERRAMENTAS.md`).
+
+## 9. Depois das otimizações (2026-12-16)
+
+Código da branch `perf/otimizacao-banco`, conforme o plano `plans/2026-12-15-otimizacao-banco.md`. Medido com `scripts/carga.ts` (só roda no banco de teste), do mesmo jeito da seção 2: o banco de teste fica nos EUA e as medições partiram do Brasil, ~150 ms por ida e volta. **Os tempos absolutos são dominados por essa distância.** Na Vercel em São Paulo, perto do banco, cada ida e volta leva poucos ms. Os **bytes** não dependem da distância.
+
+**Volume:** 3 meses = 1.817 reservas, 10.920 mensagens, 180 clientes (12 MB); 1 ano = 6.492 reservas, 43.920 mensagens, 730 clientes (22 MB).
+
+| O que o site faz | 3 meses | 1 ano | Antes (1 ano) |
+|---|---|---|---|
+| Login | 0,8 KB | 0,8 KB | 12 MB |
+| Moldura do cliente (contador do chat) | 0,1 KB | 0,8 KB | — |
+| Horários livres | 84 KB | 85 KB | (já parcial) |
+| Moldura do painel (sino e contador) | 103 KB | 108 KB | ~1,5 MB |
+| Conversas (admin / barbeiro) | 74 / 84 KB | 260 / 291 KB | 12 MB |
+| Abrir uma conversa | 16 KB | 18 KB | 12 MB |
+| Ficha do cliente | 5 KB | 5 KB | 12 MB |
+| Mandar mensagem | 7 KB | 7 KB | 12 MB + gravação |
+| Marcar conversa lida | 1 KB | 0,2 KB | 12 MB + gravação |
+| Agendar | 25 KB | 69 KB | 12 MB + gravação |
+| E-mail de confirmação | 16 KB | 40 KB | 12 MB |
+| Rodada do lembrete ligado (desligado: 1 consulta pequena) | 26 KB | 26 KB | 12 MB |
+| Clientes (lista) / Histórico sem filtro | 647 KB | 2,3 MB | 12 MB |
+
+**Tempo, deste computador até o banco nos EUA:** leituras ~0,15 a 0,4 s (uma ida e volta); gravações ~0,6 a 1,1 s (6 a 7 idas e voltas: transação, travas, leitura, gravação). Antes, com 1 ano: leituras de 49 s e gravações de 40 s. **Não dependem mais do volume:** 3 meses e 1 ano dão o mesmo tempo, menos na lista de Clientes.
+
+**Pico de 20 pessoas** (10 consultando, 5 agendando, 5 mandando mensagem), 1 ano:
+
+| | Consulta | Agendamento | Mensagem | Falhas |
+|---|---|---|---|---|
+| Antes | 5 min 13 s / 5 min 40 s | 2 min 23 s / 3 min 37 s | 5 min 55 s / 7 min | 0 |
+| Depois (mediana / pior) | 3,8 s / 4,1 s | 2,7 s / 4,3 s | 2,7 s / 3,5 s | 0 |
+
+O que sobra no pico é a fila das 5 conexões de um processo só, somada aos 150 ms por ida e volta. Na Vercel cada acesso roda em instância própria e perto do banco: a estimativa é de décimos de segundo.
+
+**Tráfego estimado por mês** (por dia: 400 acessos de clientes, 100 da equipe, 17 agendamentos com e-mail, 120 mensagens e 120 marcações de lida, 68 rodadas do lembrete): **1,1 GB com 3 meses e 1,4 GB com 1 ano**, contra ~36 GB e ~144 GB antes. Cabe nos 5 GB grátis do Neon com folga.
+
+**Metas do plano:**
+- tráfego < 1 GB/mês: **quase** (1,4 GB com 1 ano). O que mais pesa: a moldura do painel (~108 KB por tela da equipe) e a lista de conversas (260 KB), que mostra todos os clientes;
+- gravações < 500 ms: não dá para provar daqui (cada ida e volta já custa 150 ms); conferir na produção depois do deploy em `gru1`;
+- pico sem nenhuma operação > 2 s e sem falhas: **sem falhas**; o tempo, conferir na produção pelo mesmo motivo.
+
+**O que continua lendo muito** (telas raras do admin; ficaram de fora de propósito): a lista de Clientes e o Histórico sem filtro leem todas as reservas (2,3 MB com 1 ano). Histórico com cliente ou com período lê só esse recorte. Para eles caberem em < 1 s com qualquer volume, os contadores teriam que ser feitos no banco, com paginação.

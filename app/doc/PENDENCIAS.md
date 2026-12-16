@@ -1,11 +1,35 @@
 # Pendências — Studio Heitor Macks (SHM)
 
-**Atualizado em:** 2026-12-15.
-**Estado atual:** site em produção em https://shm-eta.vercel.app (deploy automático a cada push na `main`; desde 2026-12-01 os ajustes passam antes pela branch `homolog`, ver "Branches" no `README.md`), banco no projeto Neon `shm` com as migrações até a `0011` (aplicadas na produção, no `dev` e no banco de teste em 2026-12-15). Em 2026-11-27 o **redesign completo** (área do cliente + painel de admin e barbeiro, celular e computador) foi para a `main` e para a produção. Desenvolvimento no branch `dev` do Neon (ver "Banco do desenvolvimento" abaixo).
+**Atualizado em:** 2026-12-16.
+**Estado atual:** site em produção em https://shm-eta.vercel.app (deploy automático a cada push na `main`; desde 2026-12-01 os ajustes passam antes pela branch `homolog`, ver "Branches" no `README.md`), banco no projeto Neon `shm` com as migrações até a `0011` (aplicadas na produção, no `dev` e no banco de teste em 2026-12-15; a `0012`, dos índices, só no banco de teste em 2026-12-16). Em 2026-11-27 o **redesign completo** (área do cliente + painel de admin e barbeiro, celular e computador) foi para a `main` e para a produção. Desenvolvimento no branch `dev` do Neon (ver "Banco do desenvolvimento" abaixo).
 
 Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o produto.
 
-## Onde paramos (2026-12-15)
+## Onde paramos (2026-12-16)
+
+**Otimização do acesso ao banco feita, na branch `perf/otimizacao-banco` (junta na `homolog`, ainda não publicada).** Plano: `app/doc/plans/2026-12-15-otimizacao-banco.md`; números em `RELATORIO_CAPACIDADE.md`, seção 9. Com 1 ano de dados, o tráfego estimado caiu de ~144 GB/mês para **~1,4 GB/mês** (grátis: 5 GB). O pico de 20 pessoas passou de minutos para segundos, sem falhas. Testes: 321/321 (pnpm test, 16/12, com o código final).
+
+**O que mudou (sem tela nova):**
+- `updateParts` em `db.ts`: grava lendo só as linhas que a ação usa, com travas por chave (`agenda|<data>`, `reserva|<id>`, `conta|<id>`, `email|<e-mail>`, `sino|<id>`, `lembretes`). Pega a trava global compartilhada; o `updateDb` (ações raras do admin) continua com ela exclusiva e espera as parciais. A gravação atualiza só as colunas que mudaram.
+- Lembretes: desligado = 1 consulta pequena; ligado = só as candidatas. A rotina roda das 06:00 às 22:45 (antes, a cada 15 min o dia todo).
+- E-mails, chat (mandar, ler, marcar lida, lista de conversas), sino, agendar/remarcar/cancelar (cliente e painel), presença, login, cadastro, perfil, senha, redefinição, descadastro, ficha do cliente, histórico com cliente ou período, horários livres da API, equipe, serviços, configurações: tudo lê só o necessário.
+- Moldura do painel: os 100 avisos e as 100 mensagens mais novos dos 30 dias, as não lidas e as reservas desta semana até hoje (era tudo de 30 dias + todas as contas).
+- `vercel.json`: funções em São Paulo (`"regions": ["gru1"]`).
+- Migração **`0012`** (só índices): conversa por data, não lidas, agenda do profissional, sessões. **A remoção das colunas antigas `professional` passa a ser a `0013`** (o `drizzle-kit generate` gera sozinha; conferido).
+- `scripts/carga.ts`: teste de carga, só no banco de teste (`pnpm exec tsx --env-file=.env.test scripts/carga.ts 90 365`).
+
+**Ficou de fora (de propósito):** lista de Clientes e Histórico sem filtro ainda leem todas as reservas (2,3 MB com 1 ano; telas raras do admin). Exclusão de conta e as ações de equipe, catálogo, configurações e marketing continuam com `updateDb`.
+
+**Para ir para a produção (nesta ordem):**
+1. Rodar a `0012` no banco de produção **antes** do push na `main` (`node node_modules/drizzle-kit/bin.cjs migrate`). Só cria índices: o código antigo continua funcionando com ela.
+2. Rodar a `0012` no branch `dev` do Neon (com o `DATABASE_URL` do `.env.local` na linha de comando).
+3. Push da `homolog` na `main`.
+4. Depois do deploy: `vercel inspect <url>` deve mostrar `gru1`; medir `/agendamento` com `curl -w %{time_starttransfer}` (antes ~0,6 s).
+5. Depois de alguns dias sem problema: a `0013`, que apaga as colunas antigas `professional`.
+
+**Decisão do dono (Task 10 do plano):** Neon pago (horas de processamento: ~100 a 125 h/mês contra 100 h grátis) e Vercel Pro (uso comercial). Resend grátis atende.
+
+## Antes (2026-12-15)
 
 **Próximo passo: otimizar o acesso ao banco antes de abrir para o movimento previsto.** A análise de capacidade (`app/doc/RELATORIO_CAPACIDADE.md`) mostrou que, com 17 agendamentos, ~20 conversas e ~500 acessos por dia, o código atual estoura o tráfego grátis do Neon em ~2 semanas e trava em picos de uso (gravações em fila na trava única segurando as 5 conexões). O Postgres em si sobra. O plano está em `app/doc/plans/2026-12-15-otimizacao-banco.md`, em 10 tarefas por ordem de impacto:
 1. rotina de lembretes;
@@ -47,9 +71,9 @@ Achados da mesma análise que não dependem do plano:
 4. Logo depois do deploy, se alguém marcou horário entre a migração e o deploy (o código antigo grava só o nome; sem o código, a reserva fica com o profissional do serviço), preencher no banco de produção:
    `UPDATE reservations r SET professional_id = p.id FROM professionals p WHERE r.professional_id IS NULL AND r.professional = p.name AND p.removed_at IS NULL;`
    Para quase nunca precisar: migrar e subir em seguida.
-5. Depois de alguns dias sem problema: migração `0012` apagando as colunas antigas `professional` (users, services, reservations, closures, notifications). O snapshot da `0011` ainda lista essas colunas, então o `drizzle-kit generate` gera o `DROP` sozinho.
+5. Depois de alguns dias sem problema: migração `0013` (a `0012` virou a dos índices em 16/12) apagando as colunas antigas `professional` (users, services, reservations, closures, notifications). O snapshot da `0012` ainda lista essas colunas, então o `drizzle-kit generate` gera o `DROP` sozinho.
 
-## Antes (2026-12-10)
+## Mais antes (2026-12-10)
 
 **Situação:** tudo abaixo está **publicado em produção** (`main` e `homolog` iguais no commit `08e9448`, deploy da Vercel "Ready", site e login respondendo 200, rota do lembrete 401 sem senha). Testes: 300/300. Nada pendente do lado do código.
 
@@ -320,7 +344,7 @@ Detalhes na seção "Andamento" de `app/doc/plans/2026-11-11-api-v1.md`.
 
 ## 5. Evolução da API e do banco (do mapeamento, seção 9)
 
-- ~~**Profissional como entidade com id**~~ **Feito (2026-12-15):** ver "Onde paramos". Falta a migração `0012` que apaga as colunas antigas.
+- ~~**Profissional como entidade com id**~~ **Feito (2026-12-15):** ver "Onde paramos". Falta a migração `0013` que apaga as colunas antigas (a `0012` são os índices de 16/12).
 - ~~Trocar o `readDb` por **consultas sob medida** na agenda e nos horários livres~~ **Feito (2026-12-15):** ver "Onde paramos". O resto (gravações, e-mails, lembretes, login e telas do admin) está no plano `app/doc/plans/2026-12-15-otimizacao-banco.md`.
 - **CORS**, **limite de requisições geral** e **chave de idempotência** em `POST /reservations`, se o app precisar.
 - Integrações futuras: WhatsApp como canal de mensagem e pagamento online (fora do escopo atual).

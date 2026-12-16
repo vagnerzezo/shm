@@ -1,6 +1,8 @@
 import { catalogOf, type NameOf } from "../catalog";
 import { appUrl, emailProviderReady, sendEmail } from "../email";
-import { readDb, updateDb, type StoredReservation } from "../db";
+import { sql } from "drizzle-orm";
+import { col, expiredNotices, readParts, updateParts, type StoredReservation } from "../db";
+import * as t from "../db-schema";
 import { pushNotification } from "../notifications";
 import { findService, type Service } from "../services";
 import { reminderWhen } from "../reminder-when";
@@ -37,7 +39,8 @@ async function deliver(to: string, email: BuiltEmail, idempotencyKey: string, ki
   } catch (error) {
     console.error(`[e-mail:${kind}] Falha ao enviar para ${to}:`, error);
     // O cliente pode ter ficado sem a confirmação: avisa o admin pelo sino.
-    await updateDb((db) => {
+    const parts = { users: sql`${col(t.users, "email")} = ${to}`, notifications: expiredNotices() };
+    await updateParts(parts, [], [], (db) => {
       const user = db.users.find((u) => u.email === to);
       pushNotification(db, {
         kind: "falha_email",
@@ -46,6 +49,20 @@ async function deliver(to: string, email: BuiltEmail, idempotencyKey: string, ki
       });
     }).catch((e) => console.error("[e-mail] Não deu para registrar o aviso da falha:", e));
   }
+}
+
+/** Só o que os e-mails usam: o cliente, as reservas citadas, o catálogo e os textos do estúdio. */
+function emailContext(userId?: string, reservationIds: string[] = []) {
+  const ids = sql.join(reservationIds.map((id) => sql`${id}`), sql`, `);
+  return readParts(
+    {
+      users: userId ? sql`${col(t.users, "id")} = ${userId}` : sql`false`,
+      reservations: reservationIds.length ? sql`${col(t.reservations, "id")} in (${ids})` : sql`false`,
+      services: true,
+      professionals: true,
+    },
+    ["studio", "systemEmails"],
+  );
 }
 
 export function toBookingInfo(
@@ -66,7 +83,7 @@ export function toBookingInfo(
 }
 
 export async function sendWelcomeEmail(userId: string) {
-  const db = await readDb();
+  const db = await emailContext(userId);
   const user = db.users.find((u) => u.id === userId);
   if (!user) return;
   const email = welcomeEmail(
@@ -80,7 +97,7 @@ export async function sendWelcomeEmail(userId: string) {
 
 /** Um e-mail para todas as reservas criadas juntas (o carrinho pode ter vários serviços). */
 export async function sendBookingConfirmedEmail(userId: string, reservationIds: string[]) {
-  const db = await readDb();
+  const db = await emailContext(userId, reservationIds);
   const user = db.users.find((u) => u.id === userId);
   if (!user || reservationIds.length === 0) return;
   const { services, nameOf } = catalogOf(db);
@@ -107,7 +124,7 @@ export async function sendBookingCancelledEmail(
   reservation: Pick<StoredReservation, "id" | "serviceId" | "date" | "time" | "priceCents" | "professionalId">,
   options: { byStudio: boolean; reason?: string },
 ) {
-  const db = await readDb();
+  const db = await emailContext(userId);
   const user = db.users.find((u) => u.id === userId);
   const { services, nameOf } = catalogOf(db);
   const service = findService(services, reservation.serviceId);
@@ -134,7 +151,7 @@ export async function sendBookingRescheduledEmail(
   before: { date: string; time: string },
   options: { byStudio: boolean },
 ) {
-  const db = await readDb();
+  const db = await emailContext(userId, [reservationId]);
   const user = db.users.find((u) => u.id === userId);
   const r = db.reservations.find((x) => x.id === reservationId && x.userId === userId);
   const { services, nameOf } = catalogOf(db);
@@ -151,7 +168,7 @@ export async function sendBookingRescheduledEmail(
 
 /** Lembrete do horário por e-mail, para quem não tem aparelho inscrito nos avisos. */
 export async function sendReminderEmail(userId: string, reservationId: string, now = new Date()) {
-  const db = await readDb();
+  const db = await emailContext(userId, [reservationId]);
   const user = db.users.find((u) => u.id === userId);
   const r = db.reservations.find((x) => x.id === reservationId && x.userId === userId);
   const { services, nameOf } = catalogOf(db);
@@ -172,7 +189,7 @@ export async function sendPasswordResetEmail(
   validMinutes: number,
   idempotencyKey: string,
 ) {
-  const db = await readDb();
+  const db = await emailContext();
   const email = passwordResetEmail({ name: user.name, resetUrl, validMinutes }, studioOf(db), undefined, db.systemEmails?.senha);
   await deliver(user.email, email, idempotencyKey, "senha");
 }

@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
+  "regions": ["gru1"],
   "installCommand": "pnpm install",
   "buildCommand": "pnpm build",
   "crons": [{ "path": "/api/marketing/executar", "schedule": "0 12 * * *" }],

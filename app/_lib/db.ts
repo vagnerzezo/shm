@@ -525,7 +525,7 @@ export function expiredNotices(now = Date.now()): SQL {
  * Como `updateDb`, mas carrega e grava só as partes pedidas (mesmos filtros de
  * `readParts`). Uma linha que não foi carregada nunca é alterada nem apagada.
  *
- * `locks`: chaves que esta gravação trava (ex.: "agenda|heitor|2026-12-20").
+ * `locks`: chaves que esta gravação trava (ex.: "agenda|2026-12-20", "reserva|<id>").
  * Gravações com chaves diferentes rodam ao mesmo tempo; com a mesma, uma de
  * cada vez. Todas esperam um `updateDb` em andamento (e ele espera por elas).
  */

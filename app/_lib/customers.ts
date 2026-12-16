@@ -2,7 +2,7 @@ import type { Scope } from "./access";
 import { roleOf } from "./roles";
 import { nowInStudio } from "./availability";
 import { sql } from "drizzle-orm";
-import { col, readParts, type Consent, type Db } from "./db";
+import { col, orm, readParts, type Consent, type Db, type Role } from "./db";
 import { reservations as reservationsTable, users as usersTable } from "./db-schema";
 import { notStaffUsers } from "./user-filters";
 import { catalogOf } from "./catalog";
@@ -111,16 +111,18 @@ export async function getCustomer(id: string, scope?: Scope) {
  */
 export async function getScopedCustomerIds(scope?: Scope): Promise<Set<string> | null> {
   if (!scope || scope.all) return null;
-  const pro = scope.professionalId ?? "";
-  // Reserva sem profissional gravado vale o do serviço: esses ficam para a conta em memória.
-  const db = await readParts({
-    users: sql`${notStaffUsers()} and (${col(usersTable, "createdBy")} = ${scope.userId ?? ""}
-      or ${col(usersTable, "id")} in (select user_id from reservations where professional_id = ${pro} or professional_id is null))`,
-    reservations: sql`${col(reservationsTable, "professionalId")} = ${pro} or ${col(reservationsTable, "professionalId")} is null`,
-    services: true,
-    professionals: true,
-  });
-  return new Set(customersFrom(db, scope, "ficha").map((c) => c.id));
+  // "Reserva com ele": gravada com ele ou, sem profissional gravado, de um serviço dele.
+  // Serviço que não existe mais não conta (como em `customersFrom`).
+  const { services } = catalogOf(await readParts({ services: true, professionals: true }));
+  const list = (ids: string[]) => (ids.length ? sql.join(ids.map((id) => sql`${id}`), sql`, `) : sql`null`);
+  const all = list(services.map((s) => s.id));
+  const his = list(services.filter((s) => s.professionalId === scope.professionalId).map((s) => s.id));
+  const rows = await orm.execute<{ id: string; email: string; role: string | null }>(sql`
+    select id, email, role from users
+    where ${notStaffUsers()} and (users.created_by = ${scope.userId} or exists (
+      select 1 from reservations r where r.user_id = users.id and r.service_id in (${all})
+        and (r.professional_id = ${scope.professionalId} or (r.professional_id is null and r.service_id in (${his})))))`);
+  return new Set(rows.rows.filter((u) => roleOf({ email: u.email, role: (u.role ?? undefined) as Role | undefined }) === "cliente").map((u) => u.id));
 }
 
 /** Todos os clientes ativos, só com o que a busca de "Novo horário" precisa (sem histórico). */

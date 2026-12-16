@@ -132,24 +132,45 @@ export async function readPanelDb(user: Customer | null): Promise<PanelDb> {
   const r = (prop: Parameters<typeof col<typeof reservationsTable>>[1]) => col(reservationsTable, prop);
   const n = (prop: Parameters<typeof col<typeof notificationsTable>>[1]) => col(notificationsTable, prop);
   const m = (prop: Parameters<typeof col<typeof messagesTable>>[1]) => col(messagesTable, prop);
-  const barber = user?.role === "barbeiro" && user.professionalId;
+  const barber = user?.role === "barbeiro" && user.professionalId ? user : null;
+  // Clientes que o barbeiro pode ver (um pouco a mais: o sino confere com `customersFrom`).
+  const reach = barber
+    ? sql`and (customer_id in (select user_id from reservations where professional_id = ${barber.professionalId} or professional_id is null)
+        or customer_id in (select id from users where created_by = ${barber.id}))`
+    : sql``;
+  // O sino mostra até 30 itens: bastam as mensagens de clientes mais novas da janela (com folga
+  // para as que ele pula) e as não lidas, que o contador do chat usa.
+  const messages = sql`${m("id")} in (select id from messages where "from" = 'cliente' and created_at > ${since} ${reach}
+      order by created_at desc limit ${BELL_MESSAGES})
+    or (${m("from")} = 'cliente' and ${m("readAt")} is null)`;
+  const reservations = or(
+    sql`${r("date")} >= ${week}`,
+    sql`${r("id")} in (select ${n("reservationId")} from "notifications" where ${n("at")} > ${since})`,
+    // Barbeiro: as reservas dos clientes dessas mensagens dizem se o cliente é dele. Reservas
+    // antigas sem quem atende ficam junto: o profissional vem do serviço.
+    barber
+      ? sql`(${r("professionalId")} = ${barber.professionalId} or ${r("professionalId")} is null)
+          and ${r("userId")} in (select customer_id from messages where ${messages})`
+      : undefined,
+  )!;
   return readParts(
     {
-      users: true,
+      // Quem abriu, os clientes das mensagens e os das reservas.
+      users: sql`${col(usersTable, "id")} = ${user?.id ?? ""}
+        or ${col(usersTable, "id")} in (select customer_id from messages where ${messages})
+        or ${col(usersTable, "id")} in (select user_id from reservations where ${reservations})`,
       services: true,
       professionals: true,
       notifications: sql`${n("at")} > ${since}`,
-      messages: or(sql`${m("createdAt")} > ${since}`, sql`${m("from")} = 'cliente' and ${m("readAt")} is null`)!,
-      reservations: or(
-        sql`${r("date")} >= ${week}`,
-        sql`${r("id")} in (select ${n("reservationId")} from "notifications" where ${n("at")} > ${since})`,
-        // Reservas antigas sem quem atende ficam junto: o profissional vem do serviço.
-        barber ? sql`${r("professionalId")} = ${user.professionalId} or ${r("professionalId")} is null` : undefined,
-      )!,
+      messages,
+      reservations,
     },
     ["studio"],
   );
 }
+
+/** Mensagens de clientes que a moldura lê para o sino (ele mostra 30; o resto é folga). */
+const BELL_MESSAGES = 200;
 
 export async function getBell(user: Customer, preloaded?: PanelDb): Promise<{ unseen: number; items: BellItem[] }> {
   const staff = user.role === "admin" || (user.role === "barbeiro" && Boolean(user.professionalId));

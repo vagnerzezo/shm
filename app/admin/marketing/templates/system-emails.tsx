@@ -4,7 +4,7 @@ import { ArrowLeftIcon } from "@/app/_components/icons";
 import type { Customer } from "@/app/_lib/auth";
 import { emailProviderReady } from "@/app/_lib/email";
 import { EMAIL_KINDS, buildSample, type EmailKind } from "@/app/_lib/email-templates/preview";
-import { readDb } from "@/app/_lib/db";
+import { readParts } from "@/app/_lib/db";
 import { emailTexts } from "@/app/_lib/email-templates/texts";
 import { resetSystemEmailTexts } from "@/app/_lib/settings-actions";
 import { getStudio } from "@/app/_lib/studio";
@@ -32,7 +32,7 @@ const previewHref = (kind: EmailKind, mobile = false) =>
 
 export async function SystemEmailList({ viewer }: { viewer: Customer }) {
   const studio = await getStudio();
-  const { systemEmails } = await readDb();
+  const { systemEmails } = await readParts({}, ["systemEmails"]);
   // "url": só o assunto interessa aqui; não precisa embutir imagens.
   const samples = await Promise.all(KINDS.map((k) => buildSample(k, viewer, studio, "url", systemEmails?.[k])));
 
@@ -79,7 +79,7 @@ const smallButton = cn(secondaryButton, "h-9 rounded-[10px] px-3");
 
 export async function SystemEmailPreview({ kind, mobile, viewer }: { kind: EmailKind; mobile: boolean; viewer: Customer }) {
   // Imagens dentro do HTML: a prévia funciona mesmo com o site em localhost.
-  const custom = (await readDb()).systemEmails?.[kind];
+  const custom = (await readParts({}, ["systemEmails"])).systemEmails?.[kind];
   const email = await buildSample(kind, viewer, await getStudio(), "data", custom);
 
   return (

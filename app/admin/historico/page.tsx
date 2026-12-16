@@ -40,7 +40,11 @@ export default async function HistoricoPage(props: PageProps<"/admin/historico">
   const filters = parseFilters(await props.searchParams);
   const now = nowInStudio();
 
-  const all = await getAgenda(undefined, undefined, { includeCancelled: true, scope });
+  // Cliente escolhido: só as reservas dele (o período fica para o filtro abaixo, para o nome
+  // do cliente aparecer mesmo sem horário no período). Sem cliente: só o período.
+  const all = filters.cliente
+    ? await getAgenda(undefined, undefined, { includeCancelled: true, scope, customerId: filters.cliente })
+    : await getAgenda(filters.de || undefined, filters.ate || undefined, { includeCancelled: true, scope });
   const { professionals } = await getCatalog();
   const rows = filterHistory(all, filters, now);
   const stats = summarize(rows, now);

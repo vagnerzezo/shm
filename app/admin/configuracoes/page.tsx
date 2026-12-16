@@ -12,7 +12,9 @@ import { settingsSection } from "@/app/_components/staff/nav";
 import { card as cardBase, dangerLink, linkButton, PageTitle, secondaryButton } from "@/app/_components/ui";
 import { getCatalog } from "@/app/_lib/catalog";
 import { colorDot } from "@/app/_lib/agenda";
-import { readDb } from "@/app/_lib/db";
+import { col, readParts } from "@/app/_lib/db";
+import { reservations as reservationsTable, users as usersTable } from "@/app/_lib/db-schema";
+import { sql } from "drizzle-orm";
 import { reminderSettingsOf } from "@/app/_lib/reminders";
 import { shortDate as formatShortDate } from "@/app/_lib/format";
 import { deleteClosure } from "@/app/_lib/settings-actions";
@@ -167,7 +169,7 @@ export default async function ConfiguracoesPage(props: PageProps<"/admin/configu
               <p className={cn("mt-1 mb-4 text-sm", muted)}>
                 Vai no celular para quem ativou os avisos e por e-mail para os outros. Pode chegar até 30 minutos antes do escolhido; quem marca já dentro desse prazo não recebe.
               </p>
-              <ReminderForm settings={reminderSettingsOf(await readDb())} />
+              <ReminderForm settings={reminderSettingsOf(await readParts({}, ["reminder"]))} />
             </section>
           )}
           {section === "emails" && (
@@ -255,7 +257,11 @@ async function AgendaSection() {
 async function ProfessionalsSection({ meId, meProfessional }: { meId: string; meProfessional: string | null }) {
   const today = nowInStudio().date;
   const { professionals, services, nameOf } = await getCatalog();
-  const { reservations, users } = await readDb();
+  // Só os horários futuros com profissional e as contas da equipe.
+  const { reservations, users } = await readParts({
+    reservations: sql`${col(reservationsTable, "professionalId")} is not null and ${col(reservationsTable, "cancelledAt")} is null and ${col(reservationsTable, "date")} >= ${today}`,
+    users: sql`${col(usersTable, "role")} in ('admin', 'barbeiro')`,
+  });
   return (
     <ProfessionalsCard
       professionals={professionals.map((p) => ({

@@ -1,10 +1,11 @@
 import type { Scope } from "./access";
 import { roleOf } from "./auth";
-import { customersFrom, getCustomers } from "./customers";
-import { and, sql, type SQL } from "drizzle-orm";
+import { customersFrom, getScopedCustomerIds } from "./customers";
+import { and, sql } from "drizzle-orm";
 import { col, readParts, schedulePush, updateParts, type ChatMessage, type Db, type User } from "./db";
 import { messages as messagesTable, users as usersTable } from "./db-schema";
 import { chatPushMessages } from "./push/chat-recipients";
+import { notStaffUsers as notStaff, staffUsers as staff } from "./user-filters";
 
 export type Conversation = {
   customer: { id: string; name: string; phone: string; email: string };
@@ -15,21 +16,10 @@ export type Conversation = {
 
 const isUnread = (m: ChatMessage) => m.from === "cliente" && !m.readAt;
 
-/** E-mails de `ADMIN_EMAILS` (são admin mesmo sem `role`; ver `roleOf`). */
-function adminEmails(): SQL {
-  const emails = (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
-  return emails.length ? sql`${col(usersTable, "email")} in (${sql.join(emails.map((e) => sql`${e}`), sql`, `)})` : sql`false`;
-}
-
-/** Contas da equipe, no banco. Quem chama ainda confere com `roleOf`. */
-const staff = () => sql`(${col(usersTable, "role")} in ('admin', 'barbeiro') or ${adminEmails()})`;
-/** Todas as contas menos as da equipe (um pouco a mais não faz mal: quem chama filtra com `roleOf`). */
-const notStaff = () => sql`(${col(usersTable, "role")} is null or ${col(usersTable, "role")} not in ('admin', 'barbeiro'))`;
 
 /** Clientes que o escopo vê no chat: barbeiro, os da ficha dele (horário com ele ou cadastrados por ele). */
-async function chatCustomerIds(scope?: Scope): Promise<Set<string> | null> {
-  if (!scope || scope.all) return null;
-  return new Set((await getCustomers(scope, "ficha")).map((c) => c.id));
+function chatCustomerIds(scope?: Scope): Promise<Set<string> | null> {
+  return getScopedCustomerIds(scope);
 }
 
 /** Todos os clientes (barbeiro: só os dele), com quem falou por último no topo. */

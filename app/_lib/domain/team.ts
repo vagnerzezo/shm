@@ -1,5 +1,6 @@
 import { catalogOf } from "../catalog";
-import { readDb, updateDb } from "../db";
+import { readParts, updateDb } from "../db";
+import { staffUsers } from "../user-filters";
 import { DomainError } from "../errors";
 import { roleOf } from "../roles";
 
@@ -22,7 +23,7 @@ const invalid = (message: string, field: string) => new DomainError("validation"
 /** Admins primeiro, depois barbeiros; dentro de cada grupo, por nome. */
 export async function getTeam(): Promise<TeamMember[]> {
   const order = { admin: 0, barbeiro: 1 } as const;
-  const db = await readDb();
+  const db = await readParts({ users: staffUsers(), services: true, professionals: true });
   const { nameOf } = catalogOf(db);
   return db.users
     .flatMap((u) => {

@@ -1,7 +1,10 @@
 import type { Scope } from "./access";
 import { roleOf } from "./roles";
 import { nowInStudio } from "./availability";
-import { readDb, type Consent, type Db } from "./db";
+import { sql } from "drizzle-orm";
+import { col, readParts, type Consent, type Db } from "./db";
+import { reservations as reservationsTable, users as usersTable } from "./db-schema";
+import { notStaffUsers } from "./user-filters";
 import { catalogOf } from "./catalog";
 import { isCancelled, isDone, isPast, professionalIdOf } from "./reservations";
 import { findService } from "./services";
@@ -33,7 +36,12 @@ export type CustomerSummary = {
  * cadastrado por ele.
  */
 export async function getCustomers(scope?: Scope, mode: "lista" | "ficha" = "lista"): Promise<CustomerSummary[]> {
-  return customersFrom(await readDb(), scope, mode);
+  // Os números precisam das reservas; mensagens, avisos e o resto ficam de fora.
+  const reservations = scope && !scope.all
+    ? sql`${col(reservationsTable, "professionalId")} = ${scope.professionalId} or ${col(reservationsTable, "professionalId")} is null`
+    : true;
+  const db = await readParts({ users: notStaffUsers(), reservations, services: true, professionals: true });
+  return customersFrom(db, scope, mode);
 }
 
 /** Igual a `getCustomers`, sobre um banco já lido. */
@@ -87,12 +95,39 @@ export function customersFrom(db: Pick<Db, "users" | "reservations" | "services"
 
 /** Um cliente, ou `null` se não existe ou está fora do escopo. */
 export async function getCustomer(id: string, scope?: Scope) {
-  return (await getCustomers(scope, "ficha")).find((c) => c.id === id) ?? null;
+  // Os números de um cliente dependem só das reservas dele.
+  const db = await readParts({
+    users: sql`${col(usersTable, "id")} = ${id}`,
+    reservations: sql`${col(reservationsTable, "userId")} = ${id}`,
+    services: true,
+    professionals: true,
+  });
+  return customersFrom(db, scope, "ficha").find((c) => c.id === id) ?? null;
+}
+
+/**
+ * Ids dos clientes que o escopo vê na ficha (`null` = todos): barbeiro, quem
+ * tem reserva com ele (qualquer situação) ou foi cadastrado por ele.
+ */
+export async function getScopedCustomerIds(scope?: Scope): Promise<Set<string> | null> {
+  if (!scope || scope.all) return null;
+  const pro = scope.professionalId ?? "";
+  // Reserva sem profissional gravado vale o do serviço: esses ficam para a conta em memória.
+  const db = await readParts({
+    users: sql`${notStaffUsers()} and (${col(usersTable, "createdBy")} = ${scope.userId ?? ""}
+      or ${col(usersTable, "id")} in (select user_id from reservations where professional_id = ${pro} or professional_id is null))`,
+    reservations: sql`${col(reservationsTable, "professionalId")} = ${pro} or ${col(reservationsTable, "professionalId")} is null`,
+    services: true,
+    professionals: true,
+  });
+  return new Set(customersFrom(db, scope, "ficha").map((c) => c.id));
 }
 
 /** Todos os clientes ativos, só com o que a busca de "Novo horário" precisa (sem histórico). */
-export async function getCustomerPicklist(): Promise<{ id: string; name: string; phone: string }[]> {
-  return (await readDb()).users
+export async function getCustomerPicklist(): Promise<{ id: string; name: string; phone: string }[]>;
+export async function getCustomerPicklist(withEmail: true): Promise<{ id: string; name: string; phone: string; email: string }[]>;
+export async function getCustomerPicklist(withEmail = false) {
+  return (await readParts({ users: sql`${notStaffUsers()} and ${col(usersTable, "disabledAt")} is null` })).users
     .filter((u) => roleOf(u) === "cliente" && !u.disabledAt)
-    .map((u) => ({ id: u.id, name: u.name, phone: u.phone }));
+    .map((u) => ({ id: u.id, name: u.name, phone: u.phone, ...(withEmail && { email: u.email }) }));
 }

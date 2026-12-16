@@ -5,7 +5,8 @@ import { PanelHeader } from "@/app/_components/panel-header";
 import { Badge, card, EmptyState, PageTitle, primaryButton, secondaryButton, fabClass } from "@/app/_components/ui";
 import { requireAdmin } from "@/app/_lib/auth";
 import { getCatalog } from "@/app/_lib/catalog";
-import { readDb } from "@/app/_lib/db";
+import { orm } from "@/app/_lib/db";
+import { sql } from "drizzle-orm";
 import { oneParam } from "@/app/_lib/format";
 import {
   categoriesOf,
@@ -30,9 +31,11 @@ export default async function ServicosPage(props: PageProps<"/admin/servicos">) 
   const creating = oneParam(params.novo) === "1";
 
   const { services, professionals } = await getCatalog();
-  const { reservations } = await readDb();
-  const used = new Map<string, number>();
-  for (const r of reservations) used.set(r.serviceId, (used.get(r.serviceId) ?? 0) + 1);
+  // Quantas reservas (de qualquer situação) cada serviço tem.
+  const counts = await orm.execute<{ service_id: string; n: number }>(
+    sql`select service_id, count(*)::int as n from reservations group by service_id`,
+  );
+  const used = new Map<string, number>(counts.rows.map((r) => [r.service_id, r.n]));
   const editing = services.find((s) => s.id === editId);
   const categories = categoriesOf(services);
   const activeCount = services.filter(isActiveService).length;

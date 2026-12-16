@@ -7,6 +7,23 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 
 ## Onde paramos (2026-12-15)
 
+**Próximo passo: otimizar o acesso ao banco antes de abrir para o movimento previsto.** A análise de capacidade (`app/doc/RELATORIO_CAPACIDADE.md`) mostrou que, com 17 agendamentos, ~20 conversas e ~500 acessos por dia, o código atual estoura o tráfego grátis do Neon em ~2 semanas e trava em picos de uso (gravações em fila na trava única segurando as 5 conexões). O Postgres em si sobra. O plano está em `app/doc/plans/2026-12-15-otimizacao-banco.md`, em 10 tarefas por ordem de impacto:
+1. rotina de lembretes;
+2. e-mails;
+3. região da Vercel em São Paulo;
+4. índices;
+5. chat e sino com gravação direta;
+6. agendamento com trava por profissional e dia;
+7. login e cadastro;
+8. telas do admin com páginas;
+9. teste de carga de verificação;
+10. planos pagos (Neon por horas de processamento, Vercel Pro por uso comercial), que é decisão do dono.
+
+Achados da mesma análise que não dependem do plano:
+- contas de teste esquecidas na produção (`admin@shm.test`, `heitor@shm.test`, `cliente@shm.test`, criadas em 29/11), mais as duas temporárias de 15/12 (`delivered+shm-cliente@resend.dev`, `delivered+shm-barbeiro@resend.dev`): apagar;
+- lembrete ao cliente nunca foi ligado (Configurações → Lembrete ao cliente);
+- 5 de 6 reservas passadas sem presença marcada.
+
 **Situação:** duas mudanças por dentro, sem tela nova (branches `feat/profissional-id` e `perf/agenda-consultas`), **publicadas em produção em 2026-12-15**: migração `0011` rodada na produção antes do push, deploy "Ready", site, login, agendamento e API respondendo 200, nenhuma reserva sem código depois do deploy. No mesmo dia foram publicadas duas correções de tela: a área do cliente usa a largura toda no computador, e o chat desce até o fim ao enviar mensagem (cliente e admin). Testes: 305/305 (incluindo `tests/read-parts.test.ts`); conferido no navegador no banco `dev` (renomear, adicionar e remover profissional, agenda, histórico, equipe, serviços, agendamento) e a API do barbeiro.
 
 **1. Profissional com código próprio** (branch `feat/profissional-id`, migração **`0011`**)
@@ -304,7 +321,7 @@ Detalhes na seção "Andamento" de `app/doc/plans/2026-11-11-api-v1.md`.
 ## 5. Evolução da API e do banco (do mapeamento, seção 9)
 
 - ~~**Profissional como entidade com id**~~ **Feito (2026-12-15):** ver "Onde paramos". Falta a migração `0012` que apaga as colunas antigas.
-- ~~Trocar o `readDb` por **consultas sob medida** na agenda e nos horários livres~~ **Feito (2026-12-15):** ver "Onde paramos". Falta a gravação (`updateDb` ainda carrega o banco inteiro) e as telas de Clientes, Chat, Histórico e Marketing.
+- ~~Trocar o `readDb` por **consultas sob medida** na agenda e nos horários livres~~ **Feito (2026-12-15):** ver "Onde paramos". O resto (gravações, e-mails, lembretes, login e telas do admin) está no plano `app/doc/plans/2026-12-15-otimizacao-banco.md`.
 - **CORS**, **limite de requisições geral** e **chave de idempotência** em `POST /reservations`, se o app precisar.
 - Integrações futuras: WhatsApp como canal de mensagem e pagamento online (fora do escopo atual).
 

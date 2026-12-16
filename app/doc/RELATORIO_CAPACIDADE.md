@@ -146,6 +146,8 @@ Hoje o banco fica ~3,4 h/dia acordado e gasta ~26 horas/mês.
 | 6 | **Telas do admin** (Clientes, Chat, Histórico) com consultas filtradas e paginadas | telas em < 1 s com qualquer volume | médio |
 | 7 | **Índices da seção 5** | consultas otimizadas continuam rápidas com o crescimento | pequeno, junto com o 4 e o 6 |
 
+Plano de implementação, com arquivos, passos, testes e metas de cada item: `app/doc/plans/2026-12-15-otimizacao-banco.md`.
+
 Os itens 1, 2, 3 e 7 resolvem pouco sozinhos. **O item 4 é o que muda o resultado.** Com os itens 1 a 6 feitos, cada ação lê poucos KB e o tráfego fica abaixo de 1 GB por mês, mesmo com 2 anos de dados.
 
 ## 7. Capacidade de crescimento

@@ -1,6 +1,8 @@
 import { nowInStudio } from "../availability";
 import { catalogOf, ensureCatalog } from "../catalog";
-import { purgeUser, updateDb, type Attendance, type ProfessionalColor, type Role, type User } from "../db";
+import { sql } from "drizzle-orm";
+import * as t from "../db-schema";
+import { col, purgeUser, updateDb, updateParts, type Attendance, type ProfessionalColor, type Role, type User } from "../db";
 import { DomainError } from "../errors";
 import { normalize } from "../format";
 import { hashPassword } from "../passwords";
@@ -167,7 +169,9 @@ export async function setAttendanceFor(
   if (!ATTENDANCE.includes(attendance)) {
     throw invalid("Use compareceu, faltou ou null.", "attendance");
   }
-  await updateDb((db) => {
+  // Só a reserva e o catálogo; trava só esta reserva (como cancelar e remarcar).
+  const parts = { reservations: sql`${col(t.reservations, "id")} = ${id}`, services: true, professionals: true } as const;
+  await updateParts(parts, [], [`reserva|${id}`], (db) => {
     const r = db.reservations.find((x) => x.id === id);
     const mine = (res: typeof r) => {
       if (!res) return false;

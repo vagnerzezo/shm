@@ -394,7 +394,7 @@ async function save(tx: Tx, before: Db, after: Db) {
   const removals: (() => Promise<unknown>)[] = [];
   for (const { field, table, key } of LISTS) {
     const keyColumn = getTableColumns(table)[key];
-    const old = new Map(((before[field] ?? []) as Row[]).map((r) => [String(r[key]), stable(r)]));
+    const old = new Map(((before[field] ?? []) as Row[]).map((r) => [String(r[key]), r]));
     const now = (after[field] ?? []) as Row[];
     const kept = new Set<string>();
     for (const obj of now) {
@@ -402,7 +402,13 @@ async function save(tx: Tx, before: Db, after: Db) {
       kept.add(id);
       const previous = old.get(id);
       if (previous === undefined) await tx.insert(table).values(toRow(table, obj));
-      else if (previous !== stable(obj)) await tx.update(table).set(toRow(table, obj)).where(eq(keyColumn, id));
+      else if (stable(previous) !== stable(obj)) {
+        // Só as colunas que mudaram: duas gravações parciais em colunas
+        // diferentes da mesma linha (ex.: sino e perfil) não se desfazem.
+        const row = toRow(table, obj);
+        const changed = Object.fromEntries(Object.entries(row).filter(([prop]) => stable(previous[prop]) !== stable(obj[prop])));
+        await tx.update(table).set(changed).where(eq(keyColumn, id));
+      }
     }
     const gone = [...old.keys()].filter((id) => !kept.has(id));
     if (gone.length) removals.unshift(() => tx.delete(table).where(inArray(keyColumn, gone)));

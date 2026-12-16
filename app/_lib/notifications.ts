@@ -45,7 +45,7 @@ export function isForUser(n: Notification, user: Customer): boolean {
  * "Heitor marcou Corte com Heitor para Ana · 25/11 10:00" (equipe).
  */
 export function pushReservationNotice(
-  db: Db,
+  db: Pick<Db, "users" | "services" | "professionals" | "notifications">,
   kind: "reserva_marcada" | "reserva_remarcada" | "reserva_cancelada",
   r: StoredReservation,
   actorId: string | undefined,

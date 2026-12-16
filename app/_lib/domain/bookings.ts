@@ -11,7 +11,9 @@ import {
   type Busy,
 } from "../availability";
 import { catalogOf } from "../catalog";
-import { updateDb, type Db, type StoredReservation } from "../db";
+import { sql } from "drizzle-orm";
+import { col, expiredNotices, updateParts, type Db, type StoredReservation } from "../db";
+import * as t from "../db-schema";
 import type { Scope } from "../access";
 import { DomainError } from "../errors";
 import { pushReservationNotice, RESCHEDULED_PREFIX } from "../notifications";
@@ -23,9 +25,40 @@ import { rulesOf } from "../schedule";
 import { findService, isActiveService, type Service } from "../services";
 
 // Marcar, remarcar e cancelar. A conferência do horário e a gravação
-// acontecem na mesma transação (`updateDb` tem trava), então duas pessoas não
-// pegam o mesmo horário. E-mails, mensagens e redirecionamentos ficam com
-// quem chama (Server Action ou rota da API).
+// acontecem na mesma transação, com trava por dia (`agenda|<data>`), então duas
+// pessoas não pegam o mesmo horário, e marcações de dias diferentes não se
+// esperam. E-mails, mensagens e redirecionamentos ficam com quem chama
+// (Server Action ou rota da API).
+
+/** Partes do banco que uma marcação usa: os dias envolvidos, a reserva mexida e as contas citadas. */
+function bookingParts({ dates = [], reservationId, userIds = [] }: { dates?: string[]; reservationId?: string; userIds?: (string | undefined)[] }) {
+  const list = (values: string[]) => sql.join(values.map((v) => sql`${v}`), sql`, `);
+  const date = col(t.reservations, "date");
+  const id = col(t.reservations, "id");
+  const reservations = sql.join(
+    [
+      dates.length ? sql`${date} in (${list(dates)})` : sql`false`,
+      reservationId ? sql`${id} = ${reservationId}` : sql`false`,
+    ],
+    sql` or `,
+  );
+  const ids = userIds.filter((u): u is string => Boolean(u));
+  return {
+    reservations,
+    // Clientes dos dias (o erro de conflito cita o nome), o dono da reserva e quem fez.
+    users: sql`${col(t.users, "id")} in (select user_id from reservations where ${reservations})
+      or ${ids.length ? sql`${col(t.users, "id")} in (${list(ids)})` : sql`false`}`,
+    services: true,
+    professionals: true,
+    closures: true,
+    messages: sql`false`,
+    notifications: expiredNotices(),
+  } as const;
+}
+
+const BOOKING_SETTINGS = ["schedule", "reminder"] as const;
+const dayLocks = (dates: string[]) => dates.map((d) => `agenda|${d}`);
+const reservationLock = (id: string) => `reserva|${id}`;
 
 export type BookingInput = { serviceId: string; date: string; time: string };
 
@@ -66,8 +99,9 @@ export async function bookForCustomer(userId: string, items: BookingInput[], not
     keys.add(key);
   }
   const cleanedNote = cleanNote(note);
+  const dates = [...new Set(items.map((i) => i.date))];
 
-  return updateDb((db) => {
+  return updateParts(bookingParts({ dates, userIds: [userId] }), BOOKING_SETTINGS, dayLocks(dates), (db) => {
     const user = db.users.find((u) => u.id === userId);
     if (!user || user.disabledAt) throw new DomainError("forbidden", "Sua conta não pode marcar horários.");
     assertNoOverlap(items, catalogOf(db).services);
@@ -126,7 +160,7 @@ function assertNoOverlap(items: BookingInput[], services: Service[]) {
   }
 }
 
-function ownReservation(db: Db, userId: string, id: string) {
+function ownReservation(db: Pick<Db, "reservations">, userId: string, id: string) {
   const r = db.reservations.find((r) => r.id === id && r.userId === userId);
   if (!r || isCancelled(r)) throw new DomainError("not_found", "Reserva não encontrada.");
   return r;
@@ -139,7 +173,8 @@ function ownReservation(db: Db, userId: string, id: string) {
 export async function rescheduleForCustomer(userId: string, id: string, date: unknown, time: unknown) {
   assertDate(date);
   assertTime(time);
-  return updateDb((db) => {
+  const parts = bookingParts({ dates: [date], reservationId: id, userIds: [userId] });
+  return updateParts(parts, BOOKING_SETTINGS, [...dayLocks([date]), reservationLock(id)], (db) => {
     const r = ownReservation(db, userId, id);
     const now = nowInStudio();
     if (isPast(r, now)) throw invalid("Esse horário já passou e não pode ser remarcado.");
@@ -177,7 +212,8 @@ export function rescheduledText(serviceName: string, before: { date: string; tim
 
 /** Cliente cancela uma reserva futura. Devolve a reserva como era. */
 export async function cancelForCustomer(userId: string, id: string): Promise<StoredReservation> {
-  return updateDb((db) => {
+  const parts = bookingParts({ reservationId: id, userIds: [userId] });
+  return updateParts(parts, BOOKING_SETTINGS, [reservationLock(id)], (db) => {
     const r = ownReservation(db, userId, id);
     if (isPast(r, nowInStudio())) throw invalid("Esse horário já passou e não pode ser cancelado.");
     const before: StoredReservation = { ...r };
@@ -193,7 +229,7 @@ export async function cancelForCustomer(userId: string, id: string): Promise<Sto
  * horário de funcionamento. Devolve quem atende.
  */
 function adminSlot(
-  db: Db,
+  db: Pick<Db, "users" | "reservations" | "services" | "professionals" | "closures" | "schedule">,
   serviceId: string,
   date: string,
   time: string,
@@ -261,7 +297,8 @@ export async function bookByAdmin(
   if (!isTime(input.time)) throw invalid("Escolha o horário.", "time");
   const { customerId, serviceId, date, time } = input;
   const note = cleanNote(input.note);
-  return updateDb((db) => {
+  const parts = bookingParts({ dates: [date], userIds: [customerId, actorId] });
+  return updateParts(parts, BOOKING_SETTINGS, dayLocks([date]), (db) => {
     const customer = db.users.find((u) => u.id === customerId && roleOf(u) === "cliente");
     if (!customer) throw invalid("Escolha o cliente.", "customerId");
     if (customer.disabledAt) throw invalid("Esse cliente está desativado. Reative a conta antes de marcar.", "customerId");
@@ -297,7 +334,8 @@ export async function rescheduleByAdmin(
 ): Promise<StoredReservation> {
   if (!isRealDate(date)) throw invalid("Escolha a data.", "date");
   if (!isTime(time)) throw invalid("Escolha o horário.", "time");
-  return updateDb((db) => {
+  const parts = bookingParts({ dates: [date], reservationId: id, userIds: [actorId] });
+  return updateParts(parts, BOOKING_SETTINGS, [...dayLocks([date]), reservationLock(id)], (db) => {
     const r = db.reservations.find((r) => r.id === id);
     if (!r || isCancelled(r) || !inScope(db, r, scope)) throw new DomainError("not_found", "Reserva não encontrada.");
     if (isPast(r, nowInStudio())) throw invalid("Esse horário já passou e não pode ser remarcado.");

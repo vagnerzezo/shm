@@ -2,7 +2,7 @@ import { freeProfessionals, nowInStudio, pickProfessional, toMinutes, type Avail
 import type { Scope } from "./access";
 import { catalogOf, type NameOf } from "./catalog";
 import { and, sql, type SQL } from "drizzle-orm";
-import { col, readParts, updateDb, type Db, type Role, type StoredReservation } from "./db";
+import { col, expiredNotices, readParts, updateParts, type Db, type Role, type StoredReservation } from "./db";
 import { reservations as reservationsTable, users as usersTable } from "./db-schema";
 import { pushReservationNotice } from "./notifications";
 import { findService, type Service } from "./services";
@@ -67,7 +67,7 @@ export function statusOf(r: StatusFields, now: { date: string; minutes: number }
 }
 
 /** A reserva é do profissional do escopo (admin: sempre). */
-export function inScope(db: Db, r: StoredReservation, scope: Scope): boolean {
+export function inScope(db: Pick<Db, "services" | "professionals">, r: StoredReservation, scope: Scope): boolean {
   return scope.all || professionalIdOf(r, findService(catalogOf(db).services, r.serviceId)) === scope.professionalId;
 }
 
@@ -81,7 +81,15 @@ export async function markCancelled(
   options: { userId?: string; reason?: string; actorId?: string } = {},
   scope: Scope = { all: true },
 ): Promise<StoredReservation | null> {
-  return updateDb((db) => {
+  // Só a reserva, o cliente dela e quem cancelou. Trava só esta reserva.
+  const parts = {
+    reservations: sql`${col(reservationsTable, "id")} = ${id}`,
+    users: sql`${col(usersTable, "id")} in (select user_id from reservations where id = ${id}) or ${col(usersTable, "id")} = ${options.actorId ?? options.userId ?? ""}`,
+    services: true,
+    professionals: true,
+    notifications: expiredNotices(),
+  } as const;
+  return updateParts(parts, [], [`reserva|${id}`], (db) => {
     const r = db.reservations.find((r) => r.id === id && (!options.userId || r.userId === options.userId));
     if (!r || isCancelled(r) || !inScope(db, r, scope)) return null;
     const before = { ...r };
@@ -98,10 +106,10 @@ export async function markCancelled(
 export async function getAgenda(
   from?: string,
   to?: string,
-  options: { includeCancelled?: boolean; scope?: Scope } = {},
+  options: { includeCancelled?: boolean; scope?: Scope; customerId?: string } = {},
 ): Promise<AgendaReservation[]> {
-  // Só as reservas do período e os clientes delas, não o banco inteiro.
-  const where = reservationsWhere({ from, to, includeCancelled: options.includeCancelled ?? false });
+  // Só as reservas do período (e do cliente, se pedido) e os clientes delas, não o banco inteiro.
+  const where = reservationsWhere({ from, to, userId: options.customerId, includeCancelled: options.includeCancelled ?? false });
   const db = await readParts({
     reservations: where,
     users: sql`${col(usersTable, "id")} in (select ${col(reservationsTable, "userId")} from "reservations" where ${where})`,

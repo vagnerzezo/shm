@@ -1,7 +1,10 @@
 import type { Scope } from "./access";
 import { roleOf } from "./roles";
 import { nowInStudio } from "./availability";
-import { readDb, type Consent, type Db } from "./db";
+import { sql } from "drizzle-orm";
+import { col, orm, readParts, type Consent, type Db, type Role } from "./db";
+import { reservations as reservationsTable, users as usersTable } from "./db-schema";
+import { notStaffUsers } from "./user-filters";
 import { catalogOf } from "./catalog";
 import { isCancelled, isDone, isPast, professionalIdOf } from "./reservations";
 import { findService } from "./services";
@@ -33,7 +36,12 @@ export type CustomerSummary = {
  * cadastrado por ele.
  */
 export async function getCustomers(scope?: Scope, mode: "lista" | "ficha" = "lista"): Promise<CustomerSummary[]> {
-  return customersFrom(await readDb(), scope, mode);
+  // Os números precisam das reservas; mensagens, avisos e o resto ficam de fora.
+  const reservations = scope && !scope.all
+    ? sql`${col(reservationsTable, "professionalId")} = ${scope.professionalId} or ${col(reservationsTable, "professionalId")} is null`
+    : true;
+  const db = await readParts({ users: notStaffUsers(), reservations, services: true, professionals: true });
+  return customersFrom(db, scope, mode);
 }
 
 /** Igual a `getCustomers`, sobre um banco já lido. */
@@ -87,12 +95,41 @@ export function customersFrom(db: Pick<Db, "users" | "reservations" | "services"
 
 /** Um cliente, ou `null` se não existe ou está fora do escopo. */
 export async function getCustomer(id: string, scope?: Scope) {
-  return (await getCustomers(scope, "ficha")).find((c) => c.id === id) ?? null;
+  // Os números de um cliente dependem só das reservas dele.
+  const db = await readParts({
+    users: sql`${col(usersTable, "id")} = ${id}`,
+    reservations: sql`${col(reservationsTable, "userId")} = ${id}`,
+    services: true,
+    professionals: true,
+  });
+  return customersFrom(db, scope, "ficha").find((c) => c.id === id) ?? null;
+}
+
+/**
+ * Ids dos clientes que o escopo vê na ficha (`null` = todos): barbeiro, quem
+ * tem reserva com ele (qualquer situação) ou foi cadastrado por ele.
+ */
+export async function getScopedCustomerIds(scope?: Scope): Promise<Set<string> | null> {
+  if (!scope || scope.all) return null;
+  // "Reserva com ele": gravada com ele ou, sem profissional gravado, de um serviço dele.
+  // Serviço que não existe mais não conta (como em `customersFrom`).
+  const { services } = catalogOf(await readParts({ services: true, professionals: true }));
+  const list = (ids: string[]) => (ids.length ? sql.join(ids.map((id) => sql`${id}`), sql`, `) : sql`null`);
+  const all = list(services.map((s) => s.id));
+  const his = list(services.filter((s) => s.professionalId === scope.professionalId).map((s) => s.id));
+  const rows = await orm.execute<{ id: string; email: string; role: string | null }>(sql`
+    select id, email, role from users
+    where ${notStaffUsers()} and (users.created_by = ${scope.userId} or exists (
+      select 1 from reservations r where r.user_id = users.id and r.service_id in (${all})
+        and (r.professional_id = ${scope.professionalId} or (r.professional_id is null and r.service_id in (${his})))))`);
+  return new Set(rows.rows.filter((u) => roleOf({ email: u.email, role: (u.role ?? undefined) as Role | undefined }) === "cliente").map((u) => u.id));
 }
 
 /** Todos os clientes ativos, só com o que a busca de "Novo horário" precisa (sem histórico). */
-export async function getCustomerPicklist(): Promise<{ id: string; name: string; phone: string }[]> {
-  return (await readDb()).users
+export async function getCustomerPicklist(): Promise<{ id: string; name: string; phone: string }[]>;
+export async function getCustomerPicklist(withEmail: true): Promise<{ id: string; name: string; phone: string; email: string }[]>;
+export async function getCustomerPicklist(withEmail = false) {
+  return (await readParts({ users: sql`${notStaffUsers()} and ${col(usersTable, "disabledAt")} is null` })).users
     .filter((u) => roleOf(u) === "cliente" && !u.disabledAt)
-    .map((u) => ({ id: u.id, name: u.name, phone: u.phone }));
+    .map((u) => ({ id: u.id, name: u.name, phone: u.phone, ...(withEmail && { email: u.email }) }));
 }

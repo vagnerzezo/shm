@@ -1,5 +1,8 @@
 import { catalogOf } from "./catalog";
-import { REMINDER_OPTIONS, readDb, updateDb, type Db, type ReminderSettings, type StoredReservation } from "./db";
+import { sql } from "drizzle-orm";
+import { addDays } from "./availability";
+import { REMINDER_OPTIONS, col, readParts, updateParts, type Db, type ReminderSettings, type StoredReservation } from "./db";
+import * as t from "./db-schema";
 import { emailProviderReady } from "./email";
 import { sendReminderEmail } from "./email-templates/send";
 import { reminderWhen } from "./reminder-when";
@@ -31,7 +34,7 @@ export function reminderSettingsOf(db: Pick<Db, "reminder">): ReminderSettings {
 const startOf = (r: Pick<StoredReservation, "date" | "time">) => new Date(`${r.date}T${r.time}:00-03:00`).getTime();
 
 /** Reservas cujo lembrete está na hora: de 30 min antes do alvo até 5 min antes do início. */
-export function dueReminders(db: Db, now: Date): StoredReservation[] {
+export function dueReminders(db: Pick<Db, "reminder" | "users" | "reservations">, now: Date): StoredReservation[] {
   const { enabled, minutesBefore } = reminderSettingsOf(db);
   if (!enabled) return [];
   const t = now.getTime();
@@ -76,8 +79,22 @@ export async function runReminders(
   { email = sendReminderEmail as ReminderEmailer, emailReady = emailProviderReady() } = {},
 ): Promise<{ sent: number }> {
   const push = pushEnabled();
-  if ((!push && !emailReady) || !reminderSettingsOf(await readDb()).enabled) return { sent: 0 };
-  const due = await updateDb((db) => {
+  if (!push && !emailReady) return { sent: 0 };
+  // Desligado: só esta consulta pequena.
+  if (!reminderSettingsOf(await readParts({}, ["reminder"])).enabled) return { sent: 0 };
+  // Candidatas: ativas, sem lembrete, de hoje até depois de amanhã (antecedência
+  // máxima de 1 dia + folga), no fuso do estúdio. `dueReminders` decide a janela exata.
+  const today = new Date(now.getTime() - 3 * 3_600_000).toISOString().slice(0, 10);
+  const candidates = sql`${col(t.reservations, "cancelledAt")} is null and ${col(t.reservations, "reminderSentAt")} is null
+    and ${col(t.reservations, "date")} between ${today} and ${addDays(today, 2)}`;
+  const parts = {
+    reservations: candidates,
+    users: sql`${col(t.users, "id")} in (select user_id from reservations where ${candidates})`,
+    services: true,
+    professionals: true,
+  } as const;
+  // A trava "lembretes" faz duas rodadas ao mesmo tempo nunca mandarem o mesmo lembrete.
+  const due = await updateParts(parts, ["reminder"], ["lembretes"], (db) => {
     const { services, nameOf } = catalogOf(db);
     return dueReminders(db, now).map((r) => {
       r.reminderSentAt = now.toISOString();

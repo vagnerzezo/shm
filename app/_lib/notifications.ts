@@ -4,8 +4,8 @@ import { nowInStudio } from "./availability";
 import { catalogOf } from "./catalog";
 import { customersFrom } from "./customers";
 import { or, sql } from "drizzle-orm";
-import { col, readParts, updateDb, type Db, type Notification, type StoredReservation } from "./db";
-import { messages as messagesTable, notifications as notificationsTable, reservations as reservationsTable } from "./db-schema";
+import { col, readParts, updateParts, type Db, type Notification, type StoredReservation } from "./db";
+import { messages as messagesTable, notifications as notificationsTable, reservations as reservationsTable, users as usersTable } from "./db-schema";
 import { shortDate } from "./format";
 import { agendaFrom, professionalIdOf, statusOf } from "./reservations";
 import { findService } from "./services";
@@ -23,8 +23,8 @@ export type { Notification, NotificationKind } from "./db";
 /** Avisos que só o admin recebe. */
 const ADMIN_ONLY = new Set<Notification["kind"]>(["cliente_novo", "falha_marketing", "falha_email"]);
 
-/** Grava um aviso e apaga os com mais de 30 dias (o sino não mostra e a tabela não cresce). Use dentro de uma `updateDb`. */
-export function pushNotification(db: Db, n: Omit<Notification, "id" | "at">): void {
+/** Grava um aviso e apaga os com mais de 30 dias (o sino não mostra e a tabela não cresce). Use dentro de `updateDb` ou `updateParts` (com os avisos de `expiredNotices`). */
+export function pushNotification(db: Pick<Db, "notifications">, n: Omit<Notification, "id" | "at">): void {
   const cutoff = new Date(Date.now() - 30 * 86_400_000).toISOString();
   db.notifications = db.notifications.filter((x) => x.at > cutoff);
   db.notifications.push({ ...n, id: crypto.randomUUID(), at: new Date().toISOString() });
@@ -45,7 +45,7 @@ export function isForUser(n: Notification, user: Customer): boolean {
  * "Heitor marcou Corte com Heitor para Ana · 25/11 10:00" (equipe).
  */
 export function pushReservationNotice(
-  db: Db,
+  db: Pick<Db, "users" | "services" | "professionals" | "notifications">,
   kind: "reserva_marcada" | "reserva_remarcada" | "reserva_cancelada",
   r: StoredReservation,
   actorId: string | undefined,
@@ -121,35 +121,65 @@ export function hrefOf(n: Notification, current?: { date: string; cancelledAt?: 
 export type PanelDb = Pick<Db, "users" | "notifications" | "messages" | "reservations" | "services" | "professionals" | "studio">;
 
 /**
- * Leitura da moldura do painel, sem o banco inteiro: avisos e mensagens dos
- * últimos 30 dias, mensagens de clientes não lidas, as reservas desta semana
- * em diante e as citadas nos avisos. Barbeiro: também as reservas dele (de
- * quando quer que sejam), que dizem quais clientes ele vê no chat.
+ * Leitura da moldura do painel, sem o banco inteiro: os avisos e as mensagens
+ * de clientes mais novos dos últimos 30 dias, as mensagens não lidas, as
+ * reservas desta semana até hoje e as citadas nos avisos, e só as contas
+ * envolvidas. Barbeiro: também as reservas dele com os clientes das
+ * mensagens, que dizem quais clientes ele vê no chat.
  */
 export async function readPanelDb(user: Customer | null): Promise<PanelDb> {
   const since = new Date(Date.now() - WINDOW_DAYS * DAY_MS).toISOString();
-  const week = weekStart(nowInStudio().date);
+  const today = nowInStudio().date;
+  const week = weekStart(today);
   const r = (prop: Parameters<typeof col<typeof reservationsTable>>[1]) => col(reservationsTable, prop);
   const n = (prop: Parameters<typeof col<typeof notificationsTable>>[1]) => col(notificationsTable, prop);
   const m = (prop: Parameters<typeof col<typeof messagesTable>>[1]) => col(messagesTable, prop);
-  const barber = user?.role === "barbeiro" && user.professionalId;
+  const barber = user?.role === "barbeiro" && user.professionalId ? user : null;
+  // Clientes que o barbeiro pode ver (um pouco a mais: o sino confere com `customersFrom`).
+  const reach = barber
+    ? sql`and (customer_id in (select user_id from reservations where professional_id = ${barber.professionalId} or professional_id is null)
+        or customer_id in (select id from users where created_by = ${barber.id}))`
+    : sql``;
+  // O sino mostra até 30 itens: bastam as mensagens de clientes mais novas da janela (com folga
+  // para as que ele pula) e as não lidas, que o contador do chat usa.
+  const messages = sql`${m("id")} in (select id from messages where "from" = 'cliente' and created_at > ${since} ${reach}
+      order by created_at desc limit ${BELL_MESSAGES})
+    or (${m("from")} = 'cliente' and ${m("readAt")} is null)`;
+  // Avisos: os mais novos da janela (barbeiro: os dele ou do estúdio todo), com folga.
+  const notices = sql`${n("id")} in (select id from notifications where at > ${since}
+      ${barber ? sql`and (professional_id = ${barber.professionalId} or professional_id is null)` : sql``}
+      order by at desc limit ${BELL_NOTICES})`;
+  const reservations = or(
+    // "Confirme quem veio": desta semana até hoje.
+    sql`${r("date")} between ${week} and ${today}`,
+    // As citadas nos avisos, para o link levar ao dia atual da reserva.
+    sql`${r("id")} in (select reservation_id from notifications where ${notices})`,
+    // Barbeiro: as reservas dos clientes dessas mensagens dizem se o cliente é dele. Reservas
+    // antigas sem quem atende ficam junto: o profissional vem do serviço.
+    barber
+      ? sql`(${r("professionalId")} = ${barber.professionalId} or ${r("professionalId")} is null)
+          and ${r("userId")} in (select customer_id from messages where ${messages})`
+      : undefined,
+  )!;
   return readParts(
     {
-      users: true,
+      // Quem abriu, os clientes das mensagens e os das reservas.
+      users: sql`${col(usersTable, "id")} = ${user?.id ?? ""}
+        or ${col(usersTable, "id")} in (select customer_id from messages where ${messages})
+        or ${col(usersTable, "id")} in (select user_id from reservations where ${reservations})`,
       services: true,
       professionals: true,
-      notifications: sql`${n("at")} > ${since}`,
-      messages: or(sql`${m("createdAt")} > ${since}`, sql`${m("from")} = 'cliente' and ${m("readAt")} is null`)!,
-      reservations: or(
-        sql`${r("date")} >= ${week}`,
-        sql`${r("id")} in (select ${n("reservationId")} from "notifications" where ${n("at")} > ${since})`,
-        // Reservas antigas sem quem atende ficam junto: o profissional vem do serviço.
-        barber ? sql`${r("professionalId")} = ${user.professionalId} or ${r("professionalId")} is null` : undefined,
-      )!,
+      notifications: notices,
+      messages,
+      reservations,
     },
     ["studio"],
   );
 }
+
+/** Mensagens de clientes e avisos que a moldura lê para o sino (ele mostra 30; o resto é folga). */
+const BELL_MESSAGES = 100;
+const BELL_NOTICES = 100;
 
 export async function getBell(user: Customer, preloaded?: PanelDb): Promise<{ unseen: number; items: BellItem[] }> {
   const staff = user.role === "admin" || (user.role === "barbeiro" && Boolean(user.professionalId));
@@ -223,7 +253,7 @@ export async function getBell(user: Customer, preloaded?: PanelDb): Promise<{ un
 export async function markBellItemRead(userId: string, key: string): Promise<void> {
   if (typeof key !== "string" || key.length > 200 || Number.isNaN(Date.parse(atOfKey(key)))) return;
   const since = new Date(Date.now() - WINDOW_DAYS * DAY_MS).toISOString();
-  await updateDb((db) => {
+  await updateParts({ users: oneUser(userId) }, [], [`sino|${userId}`], (db) => {
     const user = db.users.find((u) => u.id === userId);
     if (!user) return;
     const floor = user.notificationsSeenAt && user.notificationsSeenAt > since ? user.notificationsSeenAt : since;
@@ -242,7 +272,7 @@ export async function markBellSeen(userId: string, upTo?: string): Promise<void>
   const now = new Date().toISOString();
   const valid = typeof upTo === "string" && !Number.isNaN(Date.parse(upTo));
   const at = valid ? new Date(Math.min(Date.parse(upTo), Date.parse(now))).toISOString() : now;
-  await updateDb((db) => {
+  await updateParts({ users: oneUser(userId) }, [], [`sino|${userId}`], (db) => {
     const user = db.users.find((u) => u.id === userId);
     if (!user) return;
     if (!(user.notificationsSeenAt && user.notificationsSeenAt >= at)) user.notificationsSeenAt = at;
@@ -250,3 +280,6 @@ export async function markBellSeen(userId: string, upTo?: string): Promise<void>
     user.notificationsRead = kept.length ? kept : undefined;
   });
 }
+
+/** Só a linha do usuário (o sino grava só nela). */
+const oneUser = (userId: string) => sql`${col(usersTable, "id")} = ${userId}`;

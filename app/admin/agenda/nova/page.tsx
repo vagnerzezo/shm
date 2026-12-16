@@ -7,7 +7,7 @@ import { agendaHref, parseDate, scheduleTimes } from "@/app/_lib/agenda";
 import { requireMenu } from "@/app/_lib/auth";
 import { nowInStudio } from "@/app/_lib/availability";
 import { getCatalog } from "@/app/_lib/catalog";
-import { getCustomerPicklist, getCustomers } from "@/app/_lib/customers";
+import { getCustomerPicklist } from "@/app/_lib/customers";
 import { oneParam } from "@/app/_lib/format";
 import { getAvailabilityRules } from "@/app/_lib/schedule";
 import { isActiveService } from "@/app/_lib/services";
@@ -24,11 +24,7 @@ export default async function NovaReservaPage(props: PageProps<"/admin/agenda/no
   const date = parseDate(params.data, now.date);
   const [customers, catalog, rules] = await Promise.all([
     // Barbeiro marca para qualquer cliente, mas vê só nome e telefone na busca.
-    scope.all
-      ? getCustomers().then((all) =>
-          all.filter((c) => !c.disabledAt).map((c) => ({ id: c.id, name: c.name, phone: c.phone, email: c.email })),
-        )
-      : getCustomerPicklist(),
+    scope.all ? getCustomerPicklist(true) : getCustomerPicklist(),
     getCatalog(),
     getAvailabilityRules(),
   ]);

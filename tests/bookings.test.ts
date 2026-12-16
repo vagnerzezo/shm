@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, test } from "node:test";
 import { addDays, nowInStudio } from "../app/_lib/availability";
-import { readDb, updateDb } from "../app/_lib/db";
+import { sql } from "drizzle-orm";
+import { orm, readDb, updateDb } from "../app/_lib/db";
 import {
   bookByAdmin,
   bookForCustomer,
@@ -43,6 +44,61 @@ describe("marcação", () => {
     const lost = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
     assert.ok(rejectsWith("slot_unavailable")(lost.reason));
     assert.equal((await active()).length, 1);
+  });
+
+  test("corrida: 10 pedidos ao mesmo tempo no mesmo horário, só um grava", async () => {
+    const who = [cliente, cliente2, cliente3];
+    const results = await Promise.allSettled(
+      Array.from({ length: 10 }, (_, i) => bookForCustomer(who[i % 3].id, [item("corte-heitor", "10:00")])),
+    );
+    assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+    for (const r of results) if (r.status === "rejected") assert.ok(rejectsWith("slot_unavailable")(r.reason));
+    assert.equal((await active()).length, 1);
+  });
+
+  test("corrida: remarcar e marcar no mesmo horário, só um fica com ele", async () => {
+    const [id] = await bookForCustomer(cliente.id, [item("corte-heitor", "10:00")]);
+    const results = await Promise.allSettled([
+      rescheduleForCustomer(cliente.id, id, DAY, "11:00"),
+      bookForCustomer(cliente2.id, [item("corte-heitor", "11:00")]),
+    ]);
+    assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+    assert.deepEqual((await active()).filter((r) => r.time === "11:00").length, 1);
+  });
+
+  test("10 pedidos ao mesmo tempo em dias diferentes gravam todos", async () => {
+    const who = [cliente, cliente2, cliente3];
+    await Promise.all(
+      Array.from({ length: 10 }, (_, i) => bookForCustomer(who[i % 3].id, [item("corte-heitor", "10:00", addDays(DAY, i))])),
+    );
+    assert.equal((await active()).length, 10);
+  });
+
+  test("marcação de outro dia não espera a trava deste dia", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let locked!: () => void;
+    const isLocked = new Promise<void>((r) => (locked = r));
+    const holder = orm.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`agenda|${DAY}`}))`);
+      locked();
+      await held;
+    });
+    await isLocked;
+    let sameDayDone = false;
+    const sameDay = bookForCustomer(cliente2.id, [item("corte-heitor", "11:00")]).then(() => (sameDayDone = true));
+    const other = bookForCustomer(cliente.id, [item("corte-heitor", "10:00", OTHER_DAY)]);
+    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("esperou a trava de outro dia")), 15_000));
+    try {
+      await Promise.race([other, timeout]);
+      // A do mesmo dia continua esperando a trava.
+      assert.equal(sameDayDone, false);
+    } finally {
+      release();
+      await holder;
+    }
+    await sameDay;
+    assert.equal((await active()).length, 2);
   });
 
   test("serviço sem profissional fixo: dois ao mesmo tempo vão para profissionais diferentes, o terceiro não cabe", async () => {

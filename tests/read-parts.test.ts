@@ -11,6 +11,10 @@ import { toCustomer } from "../app/_lib/roles";
 import { getAvailabilityRules, rulesOf } from "../app/_lib/schedule";
 import { getStudio, studioOf } from "../app/_lib/studio";
 import { scopeOf } from "../app/_lib/access";
+import { customersFrom, getCustomer, getCustomerPicklist, getCustomers, getScopedCustomerIds } from "../app/_lib/customers";
+import { roleOf } from "../app/_lib/roles";
+import { getTeam } from "../app/_lib/domain/team";
+import { updateDb } from "../app/_lib/db";
 import { resetTestDb } from "../scripts/test-reset";
 import { USERS } from "./fixtures";
 
@@ -78,5 +82,33 @@ describe("leituras parciais do banco", () => {
     }
     assert.equal(await getCustomerUnreadCount(USERS.cliente.id), 1);
     assert.equal(await getCustomerUnreadCount(USERS.cliente2.id), 0);
+  });
+
+  test("clientes: lista, ficha, um cliente, ids do barbeiro e a lista de escolha", async () => {
+    // Um cliente cadastrado pelo Heitor, sem reserva, e uma reserva antiga sem profissional gravado.
+    await updateDb((db) => {
+      db.users.find((u) => u.id === USERS.cliente3.id)!.createdBy = USERS.heitor.id;
+      db.reservations.push({ id: "antiga", userId: USERS.cliente2.id, serviceId: "corte-jimmy", date: day(-90), time: "10:00" });
+    });
+    const db = await readDb();
+    const scopes = [undefined, { all: true } as const, scopeOf(await me(USERS.heitor.id)), scopeOf(await me(USERS.jimmy.id))];
+    for (const scope of scopes) {
+      for (const mode of ["lista", "ficha"] as const) {
+        assert.deepEqual(await getCustomers(scope, mode), customersFrom(db, scope, mode), `${JSON.stringify(scope)} ${mode}`);
+      }
+      const ficha = customersFrom(db, scope, "ficha");
+      for (const id of [USERS.cliente.id, USERS.cliente2.id, USERS.cliente3.id, USERS.heitor.id, "ninguem"]) {
+        assert.deepEqual(await getCustomer(id, scope), ficha.find((c) => c.id === id) ?? null, `${id} ${JSON.stringify(scope)}`);
+      }
+      const ids = await getScopedCustomerIds(scope);
+      assert.deepEqual(ids && [...ids].sort(), scope && !scope.all ? ficha.map((c) => c.id).sort() : null);
+    }
+    const active = db.users.filter((u) => roleOf(u) === "cliente" && !u.disabledAt);
+    assert.deepEqual(await getCustomerPicklist(), active.map((u) => ({ id: u.id, name: u.name, phone: u.phone })));
+    assert.deepEqual(
+      await getCustomerPicklist(true),
+      active.map((u) => ({ id: u.id, name: u.name, phone: u.phone, email: u.email })),
+    );
+    assert.ok((await getTeam()).length >= 3);
   });
 });

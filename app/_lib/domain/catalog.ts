@@ -1,6 +1,8 @@
 import { addDays, getSlots, nowInStudio, type DaySlots } from "../availability";
 import { catalogOf } from "../catalog";
-import { readDb } from "../db";
+import { sql } from "drizzle-orm";
+import { col, readParts } from "../db";
+import * as t from "../db-schema";
 import { DomainError } from "../errors";
 import { busyFrom, isCancelled } from "../reservations";
 import { rulesOf } from "../schedule";
@@ -10,7 +12,7 @@ import { findService, isActiveService, type Service } from "../services";
 
 /** Serviços ativos agrupados por categoria, na ordem do catálogo. */
 export async function servicesByCategory(): Promise<{ categories: { name: string; services: Service[] }[] }> {
-  const { services, categories } = catalogOf(await readDb());
+  const { services, categories } = catalogOf(await readParts({ services: true, professionals: true }));
   const active = services.filter(isActiveService);
   return { categories: categories.map((name) => ({ name, services: active.filter((s) => s.category === name) })) };
 }
@@ -28,7 +30,18 @@ export async function availabilityFor(input: {
   rescheduleOf?: string;
 }): Promise<{ serviceId: string; days: DaySlots[] }> {
   const { serviceId, from, to, userId, rescheduleOf } = input;
-  const db = await readDb();
+  // Só o que pode ocupar os dias pedidos (de hoje em diante) e a reserva a remarcar.
+  const start = from > nowInStudio().date ? from : nowInStudio().date;
+  const date = col(t.reservations, "date");
+  const db = await readParts(
+    {
+      reservations: sql`(${date} between ${start} and ${to}) or ${col(t.reservations, "id")} = ${rescheduleOf ?? ""}`,
+      services: true,
+      professionals: true,
+      closures: true,
+    },
+    ["schedule"],
+  );
   const { services } = catalogOf(db);
   const service = findService(services, serviceId);
   if (!service || !isActiveService(service)) throw new DomainError("not_found", "Serviço não encontrado.");

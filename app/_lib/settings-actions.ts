@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "./auth";
 import { addDays, nowInStudio, STEP_OPTIONS, toMinutes } from "./availability";
 import { getCatalog } from "./catalog";
-import { readDb, updateDb, type SocialNetwork } from "./db";
+import { readParts, updateDb, type SocialNetwork } from "./db";
 import { setTeamMember } from "./domain/team";
 import { shortDate } from "./format";
 import { pushNotification } from "./notifications";
@@ -176,7 +176,7 @@ export async function sendSystemEmailTest(_prev: TestEmailState, formData: FormD
   if (!emailProviderReady()) {
     return { error: "Resend não configurado: defina RESEND_API_KEY e MARKETING_EMAIL_FROM.", sentTo: null };
   }
-  const email = await buildSample(kind, admin, await getStudio(), undefined, (await readDb()).systemEmails?.[kind]);
+  const email = await buildSample(kind, admin, await getStudio(), undefined, (await readParts({}, ["systemEmails"])).systemEmails?.[kind]);
   try {
     await sendEmail({
       to,

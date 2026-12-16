@@ -1,6 +1,6 @@
-import { and, count, eq, gt, lt } from "drizzle-orm";
-import { orm, purgeUser, readDb, updateDb, type User } from "../db";
-import { loginAttempts, signupAttempts } from "../db-schema";
+import { and, count, eq, gt, lt, sql } from "drizzle-orm";
+import { col, expiredNotices, orm, purgeUser, readParts, updateDb, updateParts, type User } from "../db";
+import { loginAttempts, signupAttempts, users as usersTable } from "../db-schema";
 import { nowInStudio } from "../availability";
 import { DomainError } from "../errors";
 import { pushNotification, pushReservationNotice } from "../notifications";
@@ -41,7 +41,7 @@ export async function authenticate(emailInput: string, password: string): Promis
     throw new DomainError("rate_limited", "Muitas tentativas. Tente de novo em alguns minutos.");
   }
 
-  const user = (await readDb()).users.find((u) => u.email === email);
+  const [user] = (await readParts({ users: byEmail(email) })).users;
   // Sem conta, confere contra um hash de mentira: a resposta leva o mesmo tempo.
   const ok = user ? await verifyPassword(password, user.passwordHash) : await verifyAgainstDummy(password);
   if (!user || !ok) {
@@ -85,7 +85,9 @@ export async function registerCustomer(input: ProfileInput, password: unknown, i
   await orm.insert(signupAttempts).values({ ip, at: Date.now() });
 
   const passwordHash = await hashPassword(password);
-  const user = await updateDb((db) => {
+  // A trava do e-mail faz dois cadastros com o mesmo e-mail ao mesmo tempo criarem uma conta só.
+  const parts = { users: byEmail(profile.email), notifications: expiredNotices() } as const;
+  const user = await updateParts(parts, [], [emailLock(profile.email)], (db) => {
     if (db.users.some((u) => u.email === profile.email)) return null;
     const user: User = { id: crypto.randomUUID(), ...profile, passwordHash, createdAt: new Date().toISOString() };
     db.users.push(user);
@@ -101,7 +103,11 @@ export async function registerCustomer(input: ProfileInput, password: unknown, i
 
 /** Atualiza os dados do próprio usuário. Campos não enviados ficam como estão. */
 export async function updateOwnProfile(userId: string, input: ProfileInput): Promise<void> {
-  const result = await updateDb((db) => {
+  // O e-mail novo é conferido e travado como no cadastro; sem e-mail novo, vale o atual.
+  const email = typeof input.email === "string" ? normalizeEmail(input.email) : undefined;
+  const parts = { users: email ? sql`${byId(userId)} or ${byEmail(email)}` : byId(userId) };
+  const locks = [accountLock(userId), ...(email ? [emailLock(email)] : [])];
+  const result = await updateParts(parts, [], locks, (db) => {
     const current = db.users.find((u) => u.id === userId);
     if (!current) return "missing";
     const profile = parseProfile(
@@ -127,7 +133,7 @@ export async function updateOwnProfile(userId: string, input: ProfileInput): Pro
 
 /** Lança `validation` no campo `current` se a senha atual não confere. */
 export async function assertCurrentPassword(userId: string, current: unknown) {
-  const user = (await readDb()).users.find((u) => u.id === userId);
+  const [user] = (await readParts({ users: byId(userId) })).users;
   if (!user || typeof current !== "string" || !(await verifyPassword(current, user.passwordHash))) {
     const message = "A senha atual está incorreta.";
     throw new DomainError("validation", message, { current: message });
@@ -143,7 +149,7 @@ export async function changeOwnPassword(userId: string, current: unknown, next: 
     throw new DomainError("validation", message, { password: message });
   }
   const passwordHash = await hashPassword(next);
-  await updateDb((db) => {
+  await updateParts({ users: byId(userId) }, [], [accountLock(userId)], (db) => {
     const u = db.users.find((u) => u.id === userId);
     if (u) u.passwordHash = passwordHash;
   });
@@ -152,7 +158,7 @@ export async function changeOwnPassword(userId: string, current: unknown, next: 
 
 /** Cliente apaga a própria conta e todos os dados (LGPD). */
 export async function deleteOwnAccount(userId: string, password: unknown): Promise<void> {
-  const user = (await readDb()).users.find((u) => u.id === userId);
+  const [user] = (await readParts({ users: byId(userId) })).users;
   if (!user) throw new DomainError("not_found", "Conta não encontrada.");
   if (roleOf(user) !== "cliente") {
     throw new DomainError("forbidden", "Essa conta não pode ser excluída por aqui.");
@@ -211,3 +217,10 @@ export async function requestPasswordResetFor(emailInput: unknown): Promise<void
   }
   await startPasswordReset(email);
 }
+
+const byId = (id: string) => sql`${col(usersTable, "id")} = ${id}`;
+const byEmail = (email: string) => sql`${col(usersTable, "email")} = ${email}`;
+/** Gravações na linha da conta (perfil, senha). */
+const accountLock = (id: string) => `conta|${id}`;
+/** Quem grava um e-mail numa conta (cadastro, troca de e-mail). */
+const emailLock = (email: string) => `email|${email}`;

@@ -13,7 +13,12 @@ export async function GET(request: Request) {
 
   const params = Object.fromEntries(new URL(request.url).searchParams);
   const now = nowInStudio();
-  const rows = filterHistory(await getAgenda(undefined, undefined, { includeCancelled: true }), parseFilters(params), now);
+  const filters = parseFilters(params);
+  // Mesmo recorte da tela: cliente ou período no banco; o resto em filterHistory.
+  const all = filters.cliente
+    ? await getAgenda(undefined, undefined, { includeCancelled: true, customerId: filters.cliente })
+    : await getAgenda(filters.de || undefined, filters.ate || undefined, { includeCancelled: true });
+  const rows = filterHistory(all, filters, now);
 
   const csv = toCsv(
     ["Data", "Horário", "Cliente", "Telefone", "E-mail", "Serviço", "Profissional", "Valor (R$)", "Situação", "Observação", "Motivo do cancelamento"],

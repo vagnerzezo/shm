@@ -1,10 +1,11 @@
 import type { Scope } from "./access";
 import { roleOf } from "./auth";
-import { customersFrom, getCustomers } from "./customers";
+import { customersFrom, getScopedCustomerIds } from "./customers";
 import { and, sql } from "drizzle-orm";
-import { col, readDb, readParts, schedulePush, updateDb, type ChatMessage, type Db, type User } from "./db";
-import { messages as messagesTable } from "./db-schema";
+import { col, orm, readParts, schedulePush, updateParts, type ChatMessage, type Db, type User } from "./db";
+import { messages as messagesTable, users as usersTable } from "./db-schema";
 import { chatPushMessages } from "./push/chat-recipients";
+import { notStaffUsers as notStaff, staffUsers as staff } from "./user-filters";
 
 export type Conversation = {
   customer: { id: string; name: string; phone: string; email: string };
@@ -15,16 +16,33 @@ export type Conversation = {
 
 const isUnread = (m: ChatMessage) => m.from === "cliente" && !m.readAt;
 
+
 /** Clientes que o escopo vê no chat: barbeiro, os da ficha dele (horário com ele ou cadastrados por ele). */
-async function chatCustomerIds(scope?: Scope): Promise<Set<string> | null> {
-  if (!scope || scope.all) return null;
-  return new Set((await getCustomers(scope, "ficha")).map((c) => c.id));
+function chatCustomerIds(scope?: Scope): Promise<Set<string> | null> {
+  return getScopedCustomerIds(scope);
 }
 
 /** Todos os clientes (barbeiro: só os dele), com quem falou por último no topo. */
 export async function getConversations(scope?: Scope): Promise<Conversation[]> {
   const allowed = await chatCustomerIds(scope);
-  const db = await readDb();
+  const m = (prop: keyof typeof messagesTable._.columns & string) => col(messagesTable, prop);
+  // Só a última mensagem de cada cliente (empate: a gravada antes) e as não lidas.
+  const { messages } = await readParts({
+    messages: sql`${m("id")} in (select distinct on (customer_id) id from messages order by customer_id, created_at desc, seq)
+      or (${m("from")} = 'cliente' and ${m("readAt")} is null)`,
+  });
+  // A lista mostra todos os clientes: só as colunas que ela usa (e as do `roleOf`), na ordem de cadastro.
+  const users = await orm
+    .select({ id: usersTable.id, name: usersTable.name, phone: usersTable.phone, email: usersTable.email, role: usersTable.role })
+    .from(usersTable)
+    .where(notStaff())
+    .orderBy(usersTable.seq);
+  const lean = users.map((u) => ({ ...u, role: (u.role ?? undefined) as User["role"] }) as User);
+  return conversationsFrom({ users: lean, messages }, allowed);
+}
+
+/** Igual a `getConversations`, sobre um banco já lido. `allowed`: clientes que o escopo vê (`null` = todos). */
+export function conversationsFrom(db: Pick<Db, "users" | "messages">, allowed: Set<string> | null): Conversation[] {
   const last = new Map<string, ChatMessage>();
   const unread = new Map<string, number>();
   for (const m of db.messages) {
@@ -51,7 +69,16 @@ export async function getConversations(scope?: Scope): Promise<Conversation[]> {
 export type ShownMessage = ChatMessage & { authorName?: string };
 
 export async function getMessages(customerId: string): Promise<ShownMessage[]> {
-  const db = await readDb();
+  const byCustomer = sql`${col(messagesTable, "customerId")} = ${customerId}`;
+  const db = await readParts({
+    messages: byCustomer,
+    users: sql`${col(usersTable, "id")} in (select author_id from messages where ${byCustomer})`,
+  });
+  return messagesFrom(db, customerId);
+}
+
+/** Igual a `getMessages`, sobre um banco já lido. */
+export function messagesFrom(db: Pick<Db, "users" | "messages">, customerId: string): ShownMessage[] {
   return db.messages
     .filter((m) => m.customerId === customerId)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
@@ -71,7 +98,16 @@ export async function addMessage(
   text: string,
   authorId?: string,
 ): Promise<ChatMessage | null> {
-  const saved = await updateDb((db) => {
+  // Só o cliente, a equipe (quem pode receber o aviso), as reservas do cliente
+  // (barbeiro recebe se o cliente é da ficha dele) e o catálogo. A mensagem é só inserida.
+  const parts = {
+    users: sql`${col(usersTable, "id")} = ${customerId} or ${staff()}`,
+    reservations: sql`user_id = ${customerId}`,
+    services: true,
+    professionals: true,
+    messages: sql`false`,
+  } as const;
+  const saved = await updateParts(parts, ["studio"], [], (db) => {
     if (!db.users.some((u) => u.id === customerId)) return null;
     const message: ChatMessage = {
       id: crypto.randomUUID(),
@@ -83,7 +119,7 @@ export async function addMessage(
     };
     db.messages.push(message);
     // Quem avisar no celular, decidido com o banco já carregado aqui (sem ler tudo de novo por mensagem).
-    return { message: { ...message }, pushes: chatPushMessages(db, message) };
+    return { message: { ...message }, pushes: chatPushMessages(db as Db, message) };
   });
   if (!saved) return null;
   // Envio depois da resposta. A mensagem automática da remarcação não passa por
@@ -98,14 +134,23 @@ export async function getUnreadCount(
   scope?: Scope,
   preloaded?: Pick<Db, "messages" | "users" | "reservations" | "services" | "professionals">,
 ) {
-  const db = preloaded ?? (await readDb());
+  const db =
+    preloaded ??
+    (await readParts({
+      messages: sql`${col(messagesTable, "from")} = 'cliente' and ${col(messagesTable, "readAt")} is null`,
+      users: true,
+      reservations: true,
+      services: true,
+      professionals: true,
+    }));
   const allowed = scope && !scope.all ? new Set(customersFrom(db, scope, "ficha").map((c) => c.id)) : null;
   return db.messages.filter((m) => isUnread(m) && (!allowed || allowed.has(m.customerId))).length;
 }
 
 /** Marca como lidas as mensagens do cliente. Devolve quantas mudaram. */
 export function markConversationRead(customerId: string) {
-  return updateDb((db) => {
+  const unread = sql`${col(messagesTable, "customerId")} = ${customerId} and ${col(messagesTable, "from")} = 'cliente' and ${col(messagesTable, "readAt")} is null`;
+  return updateParts({ messages: unread }, [], [], (db) => {
     const now = new Date().toISOString();
     let changed = 0;
     for (const m of db.messages) {
@@ -136,7 +181,8 @@ export async function getCustomerUnreadCount(customerId: string) {
 
 /** Cliente abriu a conversa: marca como lidas as mensagens do estúdio. Devolve quantas mudaram. */
 export function markReadByCustomer(customerId: string) {
-  return updateDb((db) => {
+  const unread = sql`${col(messagesTable, "customerId")} = ${customerId} and ${col(messagesTable, "from")} = 'admin' and ${col(messagesTable, "readAt")} is null`;
+  return updateParts({ messages: unread }, [], [], (db) => {
     const now = new Date().toISOString();
     let changed = 0;
     for (const m of db.messages) {

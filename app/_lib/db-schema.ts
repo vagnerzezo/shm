@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { bigint, boolean, date, index, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 // Tabelas do Postgres (Neon). Os nomes das propriedades são os mesmos dos
@@ -34,12 +35,17 @@ export const users = pgTable("users", {
 
 const userRef = () => text().notNull().references(() => users.id, { onDelete: "cascade" });
 
-export const sessions = pgTable("sessions", {
-  seq: seq(),
-  token: text().primaryKey(),
-  userId: userRef(),
-  expiresAt: bigint({ mode: "number" }).notNull(),
-});
+export const sessions = pgTable(
+  "sessions",
+  {
+    seq: seq(),
+    token: text().primaryKey(),
+    userId: userRef(),
+    expiresAt: bigint({ mode: "number" }).notNull(),
+  },
+  // O login apaga as sessões vencidas do usuário.
+  (t) => [index().on(t.userId)],
+);
 
 export const passwordResets = pgTable("password_resets", {
   seq: seq(),
@@ -94,7 +100,12 @@ export const reservations = pgTable(
     cancelReason: text(),
     reminderSentAt: ts(),
   },
-  (t) => [index().on(t.date), index().on(t.userId)],
+  (t) => [
+    index().on(t.date),
+    index().on(t.userId),
+    // Agenda do profissional e conferência de horário ocupado.
+    index("reservations_active_professional_date_index").on(t.professionalId, t.date).where(sql`cancelled_at is null`),
+  ],
 );
 
 export const messages = pgTable(
@@ -110,7 +121,12 @@ export const messages = pgTable(
     /** Conta da equipe que escreveu (mensagens do estúdio). */
     authorId: text(),
   },
-  (t) => [index().on(t.customerId)],
+  (t) => [
+    // Abrir a conversa pelas últimas mensagens.
+    index().on(t.customerId, t.createdAt),
+    // Contadores de não lidas.
+    index("messages_unread_customer_index").on(t.customerId).where(sql`read_at is null`),
+  ],
 );
 
 export const templates = pgTable("templates", {

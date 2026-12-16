@@ -1,7 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import { appUrl, emailProviderReady } from "./email";
 import { sendPasswordResetEmail } from "./email-templates/send";
-import { readDb, updateDb } from "./db";
+import { sql } from "drizzle-orm";
+import { col, readParts, updateParts } from "./db";
+import { passwordResets as resetsTable, sessions as sessionsTable, users as usersTable } from "./db-schema";
 
 // "Esqueci minha senha": um link por e-mail com código de uso único que vale
 // 1 hora. O banco guarda só o hash do código.
@@ -16,7 +18,13 @@ const hashToken = (token: string) => createHash("sha256").update(token).digest("
 export async function startPasswordReset(email: string) {
   const token = randomBytes(32).toString("base64url");
   const now = Date.now();
-  const user = await updateDb((db) => {
+  const owner = sql`user_id in (select id from users where email = ${email})`;
+  const parts = {
+    users: sql`${col(usersTable, "email")} = ${email}`,
+    // Os pedidos desta conta e os vencidos de todas (a limpeza abaixo apaga esses).
+    passwordResets: sql`${owner} or (${col(resetsTable, "expiresAt")} <= ${now} and ${col(resetsTable, "createdAt")} <= ${now - TTL_MS})`,
+  } as const;
+  const user = await updateParts(parts, [], [`senha|${email}`], (db) => {
     const user = db.users.find((u) => u.email === email && !u.disabledAt);
     if (!user) return null;
     const resets = (db.passwordResets ?? []).filter((r) => r.expiresAt > now || r.createdAt > now - TTL_MS);
@@ -47,7 +55,7 @@ export async function startPasswordReset(email: string) {
 /** Dono de um link ainda válido, ou `null`. */
 export async function findValidReset(token: string) {
   if (!token) return null;
-  const db = await readDb();
+  const db = await readParts(tokenParts(hashToken(token)));
   const reset = (db.passwordResets ?? []).find((r) => r.tokenHash === hashToken(token));
   if (!reset || reset.usedAt || reset.expiresAt < Date.now()) return null;
   const user = db.users.find((u) => u.id === reset.userId && !u.disabledAt);
@@ -56,7 +64,9 @@ export async function findValidReset(token: string) {
 
 /** Troca a senha, gasta o link e derruba as sessões abertas. Devolve o usuário, ou `null` se o link não vale. */
 export function completePasswordReset(token: string, passwordHash: string) {
-  return updateDb((db) => {
+  // A trava do código faz dois envios do mesmo link ao mesmo tempo valerem uma vez só.
+  const hash = hashToken(token);
+  return updateParts(tokenParts(hash, true), [], [`senha-link|${hash}`], (db) => {
     const now = Date.now();
     const reset = (db.passwordResets ?? []).find((r) => r.tokenHash === hashToken(token));
     if (!reset || reset.usedAt || reset.expiresAt < now) return null;
@@ -67,4 +77,14 @@ export function completePasswordReset(token: string, passwordHash: string) {
     db.sessions = db.sessions.filter((s) => s.userId !== user.id);
     return { id: user.id, email: user.email, role: user.role };
   });
+}
+
+/** O pedido do código, a conta dele e, para trocar a senha, as sessões dela. */
+function tokenParts<Sessions extends boolean = false>(hash: string, withSessions?: Sessions) {
+  const owner = sql`in (select user_id from password_resets where token_hash = ${hash})`;
+  return {
+    passwordResets: sql`${col(resetsTable, "tokenHash")} = ${hash}`,
+    users: sql`${col(usersTable, "id")} ${owner}`,
+    sessions: withSessions ? sql`${col(sessionsTable, "userId")} ${owner}` : sql`false`,
+  } as const;
 }

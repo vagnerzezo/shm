@@ -78,7 +78,7 @@ export default async function ClientePage(props: PageProps<"/admin/clientes/[id]
   const admin = scope.all;
 
   const now = nowInStudio();
-  const reservations = (await getAgenda(undefined, undefined, { includeCancelled: true, scope })).filter((r) => r.customer.id === id);
+  const reservations = (await getAgenda(undefined, undefined, { includeCancelled: true, scope, customerId: id })).filter((r) => r.customer.id === id);
   // Canceladas ficam com as passadas, como registro; os próximos são só os que vão acontecer.
   const upcoming = reservations.filter((r) => !isPast(r, now) && !isCancelled(r));
   const past = reservations.filter((r) => isPast(r, now) || isCancelled(r)).reverse();

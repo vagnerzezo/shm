@@ -15,7 +15,7 @@ import { USERS } from "../tests/fixtures";
 import { orm, updateDb } from "../app/_lib/db";
 import * as t from "../app/_lib/db-schema";
 import { addDays, nowInStudio } from "../app/_lib/availability";
-import { addMessage, getConversations, getMessages, markConversationRead } from "../app/_lib/chat";
+import { addMessage, getConversations, getCustomerUnreadCount, getMessages, markConversationRead } from "../app/_lib/chat";
 import { bookForCustomer, cancelForCustomer } from "../app/_lib/domain/bookings";
 import { authenticate } from "../app/_lib/domain/account";
 import { getBell, readPanelDb } from "../app/_lib/notifications";
@@ -142,6 +142,7 @@ async function run(days: number) {
 
   const single: Record<string, Measure> = {
     "Login": await measure(() => authenticate(USERS.cliente.email, USERS.cliente.password)),
+    "Moldura do cliente (contador)": await measure(() => getCustomerUnreadCount(someone)),
     "Horários livres": await measure(() => getBookingBusy(someone)),
     "Reservas do cliente": await measure(() => getReservations(someone)),
     "Agenda da semana": await measure(() => getAgenda(weekStart(today), addDays(weekStart(today), 6))),
@@ -202,12 +203,14 @@ async function run(days: number) {
   const errors = peak.filter((p) => !p.ok).map((p) => p.error);
 
   // Tráfego estimado por mês com o movimento do cenário (por dia):
-  // 500 acessos (cada um: moldura + a tela; metade horários livres, metade reservas/agenda),
+  // 500 acessos: 400 de clientes (contador + horários livres ou reservas) e 100 da
+  // equipe (moldura do painel + agenda ou conversas),
   // 17 agendamentos (+ e-mail), 120 mensagens (+ 120 marcações de lida),
   // 68 rodadas do lembrete e 17 e-mails de lembrete.
   const kb = (k: string) => single[k].kb;
   const perDay =
-    500 * (kb("Moldura do painel (sino)") + (kb("Horários livres") + kb("Reservas do cliente")) / 2) +
+    400 * (kb("Moldura do cliente (contador)") + (kb("Horários livres") + kb("Reservas do cliente")) / 2) +
+    100 * (kb("Moldura do painel (sino)") + (kb("Agenda da semana") + kb("Conversas (admin)")) / 2) +
     17 * (kb("Agendar") + kb("E-mail de confirmação (leitura)") * 2) +
     120 * (kb("Mandar mensagem") + kb("Marcar conversa lida")) +
     68 * kb("Rodada do lembrete (ligado)");

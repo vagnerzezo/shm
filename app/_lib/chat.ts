@@ -2,7 +2,7 @@ import type { Scope } from "./access";
 import { roleOf } from "./auth";
 import { customersFrom, getScopedCustomerIds } from "./customers";
 import { and, sql } from "drizzle-orm";
-import { col, readParts, schedulePush, updateParts, type ChatMessage, type Db, type User } from "./db";
+import { col, orm, readParts, schedulePush, updateParts, type ChatMessage, type Db, type User } from "./db";
 import { messages as messagesTable, users as usersTable } from "./db-schema";
 import { chatPushMessages } from "./push/chat-recipients";
 import { notStaffUsers as notStaff, staffUsers as staff } from "./user-filters";
@@ -27,12 +27,18 @@ export async function getConversations(scope?: Scope): Promise<Conversation[]> {
   const allowed = await chatCustomerIds(scope);
   const m = (prop: keyof typeof messagesTable._.columns & string) => col(messagesTable, prop);
   // Só a última mensagem de cada cliente (empate: a gravada antes) e as não lidas.
-  const db = await readParts({
-    users: notStaff(),
+  const { messages } = await readParts({
     messages: sql`${m("id")} in (select distinct on (customer_id) id from messages order by customer_id, created_at desc, seq)
       or (${m("from")} = 'cliente' and ${m("readAt")} is null)`,
   });
-  return conversationsFrom(db, allowed);
+  // A lista mostra todos os clientes: só as colunas que ela usa (e as do `roleOf`), na ordem de cadastro.
+  const users = await orm
+    .select({ id: usersTable.id, name: usersTable.name, phone: usersTable.phone, email: usersTable.email, role: usersTable.role })
+    .from(usersTable)
+    .where(notStaff())
+    .orderBy(usersTable.seq);
+  const lean = users.map((u) => ({ ...u, role: (u.role ?? undefined) as User["role"] }) as User);
+  return conversationsFrom({ users: lean, messages }, allowed);
 }
 
 /** Igual a `getConversations`, sobre um banco já lido. `allowed`: clientes que o escopo vê (`null` = todos). */

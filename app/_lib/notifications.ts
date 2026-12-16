@@ -121,14 +121,16 @@ export function hrefOf(n: Notification, current?: { date: string; cancelledAt?: 
 export type PanelDb = Pick<Db, "users" | "notifications" | "messages" | "reservations" | "services" | "professionals" | "studio">;
 
 /**
- * Leitura da moldura do painel, sem o banco inteiro: avisos e mensagens dos
- * últimos 30 dias, mensagens de clientes não lidas, as reservas desta semana
- * em diante e as citadas nos avisos. Barbeiro: também as reservas dele (de
- * quando quer que sejam), que dizem quais clientes ele vê no chat.
+ * Leitura da moldura do painel, sem o banco inteiro: os avisos e as mensagens
+ * de clientes mais novos dos últimos 30 dias, as mensagens não lidas, as
+ * reservas desta semana até hoje e as citadas nos avisos, e só as contas
+ * envolvidas. Barbeiro: também as reservas dele com os clientes das
+ * mensagens, que dizem quais clientes ele vê no chat.
  */
 export async function readPanelDb(user: Customer | null): Promise<PanelDb> {
   const since = new Date(Date.now() - WINDOW_DAYS * DAY_MS).toISOString();
-  const week = weekStart(nowInStudio().date);
+  const today = nowInStudio().date;
+  const week = weekStart(today);
   const r = (prop: Parameters<typeof col<typeof reservationsTable>>[1]) => col(reservationsTable, prop);
   const n = (prop: Parameters<typeof col<typeof notificationsTable>>[1]) => col(notificationsTable, prop);
   const m = (prop: Parameters<typeof col<typeof messagesTable>>[1]) => col(messagesTable, prop);
@@ -143,9 +145,15 @@ export async function readPanelDb(user: Customer | null): Promise<PanelDb> {
   const messages = sql`${m("id")} in (select id from messages where "from" = 'cliente' and created_at > ${since} ${reach}
       order by created_at desc limit ${BELL_MESSAGES})
     or (${m("from")} = 'cliente' and ${m("readAt")} is null)`;
+  // Avisos: os mais novos da janela (barbeiro: os dele ou do estúdio todo), com folga.
+  const notices = sql`${n("id")} in (select id from notifications where at > ${since}
+      ${barber ? sql`and (professional_id = ${barber.professionalId} or professional_id is null)` : sql``}
+      order by at desc limit ${BELL_NOTICES})`;
   const reservations = or(
-    sql`${r("date")} >= ${week}`,
-    sql`${r("id")} in (select ${n("reservationId")} from "notifications" where ${n("at")} > ${since})`,
+    // "Confirme quem veio": desta semana até hoje.
+    sql`${r("date")} between ${week} and ${today}`,
+    // As citadas nos avisos, para o link levar ao dia atual da reserva.
+    sql`${r("id")} in (select reservation_id from notifications where ${notices})`,
     // Barbeiro: as reservas dos clientes dessas mensagens dizem se o cliente é dele. Reservas
     // antigas sem quem atende ficam junto: o profissional vem do serviço.
     barber
@@ -161,7 +169,7 @@ export async function readPanelDb(user: Customer | null): Promise<PanelDb> {
         or ${col(usersTable, "id")} in (select user_id from reservations where ${reservations})`,
       services: true,
       professionals: true,
-      notifications: sql`${n("at")} > ${since}`,
+      notifications: notices,
       messages,
       reservations,
     },
@@ -169,8 +177,9 @@ export async function readPanelDb(user: Customer | null): Promise<PanelDb> {
   );
 }
 
-/** Mensagens de clientes que a moldura lê para o sino (ele mostra 30; o resto é folga). */
-const BELL_MESSAGES = 200;
+/** Mensagens de clientes e avisos que a moldura lê para o sino (ele mostra 30; o resto é folga). */
+const BELL_MESSAGES = 100;
+const BELL_NOTICES = 100;
 
 export async function getBell(user: Customer, preloaded?: PanelDb): Promise<{ unseen: number; items: BellItem[] }> {
   const staff = user.role === "admin" || (user.role === "barbeiro" && Boolean(user.professionalId));

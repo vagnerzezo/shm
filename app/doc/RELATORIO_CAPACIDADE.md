@@ -199,7 +199,7 @@ Código da branch `perf/otimizacao-banco`, conforme o plano `plans/2026-12-15-ot
 | Agendar | 25 KB | 69 KB | 12 MB + gravação |
 | E-mail de confirmação | 16 KB | 40 KB | 12 MB |
 | Rodada do lembrete ligado (desligado: 1 consulta pequena) | 26 KB | 26 KB | 12 MB |
-| Clientes (lista) / Histórico sem filtro | 647 KB | 2,3 MB | 12 MB |
+| Clientes (lista) / Histórico sem filtro | 647 KB | 2,3 MB → **18 / 20 KB** (paginados no banco, 16/12) | 12 MB |
 
 **Tempo, deste computador até o banco nos EUA:** leituras ~0,15 a 0,4 s (uma ida e volta); gravações ~0,6 a 1,1 s (6 a 7 idas e voltas: transação, travas, leitura, gravação). Antes, com 1 ano: leituras de 49 s e gravações de 40 s. **Não dependem mais do volume:** 3 meses e 1 ano dão o mesmo tempo, menos na lista de Clientes.
 
@@ -219,4 +219,8 @@ O que sobra no pico é a fila das 5 conexões de um processo só, somada aos 150
 - gravações < 500 ms: não dá para provar daqui (cada ida e volta já custa 150 ms); conferir na produção depois do deploy em `gru1`;
 - pico sem nenhuma operação > 2 s e sem falhas: **sem falhas**; o tempo, conferir na produção pelo mesmo motivo.
 
-**O que continua lendo muito** (telas raras do admin; ficaram de fora de propósito): a lista de Clientes e o Histórico sem filtro leem todas as reservas (2,3 MB com 1 ano). Histórico com cliente ou com período lê só esse recorte. Para eles caberem em < 1 s com qualquer volume, os contadores teriam que ser feitos no banco, com paginação.
+**Clientes e Histórico paginados no banco (16/12, branch `perf/paginacao-admin`):** o banco filtra, ordena, conta o resumo e devolve só as 25 linhas da página. Com 1 ano: Clientes 2,3 MB → 18 KB e Histórico sem filtro 2,3 MB → 20 KB, ~0,7 s daqui (4 consultas: catálogo, contagem, página, linhas da página). O CSV do histórico também filtra no banco. Essas telas não entram no cálculo de tráfego acima (são raras), então o 1,4 GB/mês não muda; cada vez que o admin abre uma delas, economiza ~2,3 MB.
+
+**O que mais pesa agora** (para chegar a < 1 GB/mês): as telas da equipe, ~0,8 GB/mês dos 1,4: a lista de Conversas (260 KB, traz todos os clientes com conversa) e a moldura do painel (108 KB por tela). Paginar a lista de Conversas é o próximo passo, se precisar.
+
+Pico na rodada de 16/12 (com a paginação; o pico não usa essas telas): mediana / pior de 4,6 / 6,7 s nas consultas, 3,0 / 5,1 s nos agendamentos e 3,0 / 3,9 s nas mensagens, sem falhas. A diferença para a rodada anterior é da rede até o banco nos EUA.

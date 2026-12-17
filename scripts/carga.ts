@@ -20,7 +20,8 @@ import { bookForCustomer, cancelForCustomer } from "../app/_lib/domain/bookings"
 import { authenticate } from "../app/_lib/domain/account";
 import { getBell, readPanelDb } from "../app/_lib/notifications";
 import { getAgenda, getBookingBusy, getReservations } from "../app/_lib/reservations";
-import { getCustomer, getCustomers } from "../app/_lib/customers";
+import { getCustomer, listCustomers } from "../app/_lib/customers";
+import { parseFilters, queryHistory } from "../app/_lib/history";
 import { runReminders } from "../app/_lib/reminders";
 import { sendBookingConfirmedEmail } from "../app/_lib/email-templates/send";
 import { toCustomer } from "../app/_lib/roles";
@@ -151,8 +152,8 @@ async function run(days: number) {
     "Conversas (barbeiro)": await measure(() => getConversations(scopeOf(heitorUser))),
     "Abrir uma conversa": await measure(() => getMessages(someone)),
     "Ficha do cliente": await measure(() => getCustomer(someone)),
-    "Clientes (lista)": await measure(() => getCustomers()),
-    "Histórico (tudo)": await measure(() => getAgenda(undefined, undefined, { includeCancelled: true })),
+    "Clientes (lista)": await measure(() => listCustomers({ all: true }, { q: "", filter: "", sort: "nome", page: 1, pageSize: 25 })),
+    "Histórico (tudo)": await measure(() => queryHistory(parseFilters({}), nowInStudio(), { all: true }, 1)),
     "Mandar mensagem": await measure(() => addMessage(someone, "cliente", "Oi, tudo bem?")),
     "Marcar conversa lida": await measure(() => markConversationRead(someone)),
     "Agendar": await measure(async () => {

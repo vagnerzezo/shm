@@ -5,22 +5,13 @@ import { FilterPanel } from "@/app/_components/filter-panel";
 import { ChatIcon, ChevronLeftIcon, ChevronRightIcon, DownloadIcon, SearchIcon, XIcon } from "@/app/_components/icons";
 import { PanelHeader } from "@/app/_components/panel-header";
 import { Badge, card, EmptyState, fieldClass, labelClass, PageTitle, primaryButton, secondaryButton } from "@/app/_components/ui";
-import { getCatalog } from "@/app/_lib/catalog";
 import { agendaHref } from "@/app/_lib/agenda";
 import { requireMenu } from "@/app/_lib/auth";
 import { formatShortMonth, formatWeekday, nowInStudio } from "@/app/_lib/availability";
 import { endTime } from "@/app/_lib/booking";
 import { formatPhone } from "@/app/_lib/format";
-import {
-  filterHistory,
-  historyHref,
-  NO_PROFESSIONAL,
-  PAGE_SIZE,
-  parseFilters,
-  statuses,
-  summarize,
-} from "@/app/_lib/history";
-import { getAgenda, professionalIdOf, statusOf, type ReservationStatus } from "@/app/_lib/reservations";
+import { historyHref, NO_PROFESSIONAL, PAGE_SIZE, parseFilters, queryHistory, statuses } from "@/app/_lib/history";
+import { professionalIdOf, statusOf, type ReservationStatus } from "@/app/_lib/reservations";
 import { formatPrice, PROFESSIONAL_DOT } from "@/app/_lib/services";
 import { cn } from "@/lib/utils";
 
@@ -40,18 +31,8 @@ export default async function HistoricoPage(props: PageProps<"/admin/historico">
   const filters = parseFilters(await props.searchParams);
   const now = nowInStudio();
 
-  // Cliente escolhido: só as reservas dele (o período fica para o filtro abaixo, para o nome
-  // do cliente aparecer mesmo sem horário no período). Sem cliente: só o período.
-  const all = filters.cliente
-    ? await getAgenda(undefined, undefined, { includeCancelled: true, scope, customerId: filters.cliente })
-    : await getAgenda(filters.de || undefined, filters.ate || undefined, { includeCancelled: true, scope });
-  const { professionals } = await getCatalog();
-  const rows = filterHistory(all, filters, now);
-  const stats = summarize(rows, now);
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-  const page = Math.min(filters.pagina, pages);
-  const visible = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const customer = filters.cliente ? all.find((r) => r.customer.id === filters.cliente)?.customer : undefined;
+  // O banco filtra, conta e ordena; só a página vem para cá.
+  const { rows: visible, matched, page, pages, stats, customer, professionals } = await queryHistory(filters, now, scope, filters.pagina);
   const activeFilters = [filters.q, filters.profissional, filters.situacao, filters.de, filters.ate].filter(Boolean).length;
   const filtering = Boolean(activeFilters || filters.cliente);
   // Mesmos filtros da tela, para o CSV sair igual ao que está na lista.
@@ -135,7 +116,7 @@ export default async function HistoricoPage(props: PageProps<"/admin/historico">
       <PanelHeader
         actions={
           scope.all &&
-          rows.length > 0 && (
+          matched > 0 && (
             <a href={exportHref} className={cn(secondaryButton, "max-lg:hidden")} download>
               <DownloadIcon className="size-[18px]" />
               Exportar CSV
@@ -216,7 +197,7 @@ export default async function HistoricoPage(props: PageProps<"/admin/historico">
       )}
 
       <p className="text-[13px] font-semibold text-[#5c5c5a] lg:hidden">
-        {rows.length} {rows.length === 1 ? "horário" : "horários"}
+        {matched} {matched === 1 ? "horário" : "horários"}
       </p>
 
       <section className={cn(card, "overflow-hidden lg:rounded-[20px]")}>
@@ -327,8 +308,8 @@ export default async function HistoricoPage(props: PageProps<"/admin/historico">
         <div className="flex items-center justify-between gap-3 border-t border-[#f0efee] px-4 py-3.5 text-[13px] text-[#5c5c5a]">
           <p>
             {pages > 1
-              ? `${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, rows.length)} de ${rows.length}`
-              : `${rows.length} ${rows.length === 1 ? "horário" : "horários"}`}
+              ? `${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, matched)} de ${matched}`
+              : `${matched} ${matched === 1 ? "horário" : "horários"}`}
           </p>
           {pages > 1 && (
             <nav aria-label="Páginas" className="flex gap-2">

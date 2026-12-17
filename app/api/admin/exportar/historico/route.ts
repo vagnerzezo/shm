@@ -1,8 +1,8 @@
 import { getCurrentUser } from "@/app/_lib/auth";
 import { nowInStudio } from "@/app/_lib/availability";
 import { csvMoney, csvResponse, toCsv } from "@/app/_lib/csv";
-import { filterHistory, parseFilters } from "@/app/_lib/history";
-import { getAgenda, statusOf } from "@/app/_lib/reservations";
+import { parseFilters, queryHistory } from "@/app/_lib/history";
+import { statusOf } from "@/app/_lib/reservations";
 
 const statusLabel = { agendado: "Agendado", realizado: "Realizado", faltou: "Faltou", cancelada: "Cancelada" } as const;
 
@@ -14,11 +14,8 @@ export async function GET(request: Request) {
   const params = Object.fromEntries(new URL(request.url).searchParams);
   const now = nowInStudio();
   const filters = parseFilters(params);
-  // Mesmo recorte da tela: cliente ou período no banco; o resto em filterHistory.
-  const all = filters.cliente
-    ? await getAgenda(undefined, undefined, { includeCancelled: true, customerId: filters.cliente })
-    : await getAgenda(filters.de || undefined, filters.ate || undefined, { includeCancelled: true });
-  const rows = filterHistory(all, filters, now);
+  // Mesmos filtros da tela, todas as páginas.
+  const { rows } = await queryHistory(filters, now, { all: true }, "todas");
 
   const csv = toCsv(
     ["Data", "Horário", "Cliente", "Telefone", "E-mail", "Serviço", "Profissional", "Valor (R$)", "Situação", "Observação", "Motivo do cancelamento"],

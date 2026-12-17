@@ -18,7 +18,9 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 - Migração **`0012`** (só índices): conversa por data, não lidas, agenda do profissional, sessões. **A remoção das colunas antigas `professional` passa a ser a `0013`** (o `drizzle-kit generate` gera sozinha; conferido).
 - `scripts/carga.ts`: teste de carga, só no banco de teste (`pnpm exec tsx --env-file=.env.test scripts/carga.ts 90 365`).
 
-**Ficou de fora (de propósito):** lista de Clientes e Histórico sem filtro ainda leem todas as reservas (2,3 MB com 1 ano; telas raras do admin). Exclusão de conta e as ações de equipe, catálogo, configurações e marketing continuam com `updateDb`.
+**Clientes e Histórico paginados no banco (16/12, branch `perf/paginacao-admin`, junta na `homolog`):** o banco filtra, ordena, conta e devolve só as 25 linhas da página: 2,3 MB → ~20 KB com 1 ano (`listCustomers` em `customers.ts`, `queryHistory` em `history.ts`, SQL comum em `list-sql.ts`). Testes: 324/324. Ainda não publicado na `main`.
+
+**Ficou de fora:** Exclusão de conta e as ações de equipe, catálogo, configurações e marketing continuam com `updateDb`.
 
 **Publicado em 16/12/2026** (`main` em `9e03d3d`):
 1. ✅ `0012` rodada no banco de produção e no branch `dev` do Neon, antes do push. Os 4 índices conferidos nos dois.

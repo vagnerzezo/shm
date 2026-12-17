@@ -1,11 +1,14 @@
 import type { Scope } from "./access";
 import { roleOf } from "./roles";
-import { nowInStudio } from "./availability";
-import { sql } from "drizzle-orm";
-import { col, orm, readParts, type Consent, type Db, type Role } from "./db";
+import { addDays, nowInStudio } from "./availability";
+import { normalize } from "./format";
+import { sql, type SQL } from "drizzle-orm";
+import { col, orm, readParts, type Consent, type Db, type Role, type User } from "./db";
 import { reservations as reservationsTable, users as usersTable } from "./db-schema";
-import { notStaffUsers } from "./user-filters";
-import { catalogOf } from "./catalog";
+import { customerUsers, notStaffUsers } from "./user-filters";
+import { catalogOf, getCatalog } from "./catalog";
+import { fold, pastSql, professionalSql, servicesCte } from "./list-sql";
+import type { Service } from "./services";
 import { isCancelled, isDone, isPast, professionalIdOf } from "./reservations";
 import { findService } from "./services";
 
@@ -36,12 +39,158 @@ export type CustomerSummary = {
  * cadastrado por ele.
  */
 export async function getCustomers(scope?: Scope, mode: "lista" | "ficha" = "lista"): Promise<CustomerSummary[]> {
-  // Os números precisam das reservas; mensagens, avisos e o resto ficam de fora.
-  const reservations = scope && !scope.all
-    ? sql`${col(reservationsTable, "professionalId")} = ${scope.professionalId} or ${col(reservationsTable, "professionalId")} is null`
-    : true;
-  const db = await readParts({ users: notStaffUsers(), reservations, services: true, professionals: true });
-  return customersFrom(db, scope, mode);
+  // O banco soma as reservas de cada cliente; só os números vêm para cá.
+  const { services } = await getCatalog();
+  const now = nowInStudio();
+  const rows = await orm.execute<CustomerNumbers>(sql`with ${customersCte(scope, mode, services, now)} select * from base`);
+  const numbers = new Map(rows.rows.map((r) => [r.id, r]));
+  const { users } = await readParts({ users: customerUsers() });
+  return users.filter((u) => roleOf(u) === "cliente" && numbers.has(u.id)).map((u) => summaryOf(u, numbers.get(u.id)!));
+}
+
+/** Números de um cliente, calculados no banco (`customersCte`). */
+type CustomerNumbers = {
+  id: string;
+  visits: number | null;
+  missed: number | null;
+  cancelled: number | null;
+  spent: number | null;
+  last_visit: CustomerSummary["lastVisit"];
+  next_booking: CustomerSummary["nextBooking"];
+};
+
+function summaryOf(u: User, n: CustomerNumbers): CustomerSummary {
+  return {
+    id: u.id,
+    name: u.name,
+    phone: u.phone,
+    email: u.email,
+    consent: u.consent ?? { email: false, mensagem: false },
+    adminNote: u.adminNote ?? "",
+    createdAt: u.createdAt,
+    disabledAt: u.disabledAt ?? null,
+    visits: n.visits ?? 0,
+    missed: n.missed ?? 0,
+    cancelled: n.cancelled ?? 0,
+    spentCents: n.spent ?? 0,
+    lastVisit: n.last_visit ?? null,
+    nextBooking: n.next_booking ?? null,
+  };
+}
+
+/**
+ * `svc`, `rr` (reservas que contam para o escopo), `agg` (números por cliente)
+ * e `base` (clientes do escopo, com os números), para um `with`. Mesmas regras
+ * de `customersFrom`.
+ */
+function customersCte(scope: Scope | undefined, mode: "lista" | "ficha", services: Service[], now: { date: string; minutes: number }): SQL {
+  const mine = scope && !scope.all ? sql`svc.id is not null and ${professionalSql} = ${scope.professionalId}` : sql`true`;
+  const done = sql`not cancelled and past and not faltou`;
+  const brief = sql`json_build_object('date', date, 'time', time, 'serviceName', service_name)`;
+  const inScope = !scope || scope.all
+    ? sql`true`
+    : mode === "lista"
+      ? sql`coalesce(agg.visits, 0) > 0`
+      : sql`(agg.user_id is not null or users.created_by = ${scope.userId})`;
+  return sql`${servicesCte(services)},
+    rr as (
+      select r.user_id, r.date, r.time, r.seq, coalesce(svc.name, 'Serviço removido') as service_name,
+        r.cancelled_at is not null as cancelled, ${pastSql(now)} as past,
+        coalesce(r.attendance = 'faltou', false) as faltou, coalesce(r.price_cents, svc.price_cents, 0) as price
+      from reservations r left join svc on svc.id = r.service_id
+      where ${mine}),
+    agg as (
+      select user_id,
+        (count(*) filter (where ${done}))::int as visits,
+        (count(*) filter (where not cancelled and past and faltou))::int as missed,
+        (count(*) filter (where cancelled))::int as cancelled,
+        coalesce(sum(price) filter (where ${done}), 0)::int as spent,
+        (array_agg(${brief} order by date desc, time desc, seq desc) filter (where ${done}))[1] as last_visit,
+        (array_agg(${brief} order by date, time, seq) filter (where not cancelled and not past))[1] as next_booking
+      from rr group by user_id),
+    base as (
+      select users.id, users.seq, users.name, users.email, users.phone, users.created_at, users.disabled_at, users.consent,
+        agg.visits, agg.missed, agg.cancelled, agg.spent, agg.last_visit, agg.next_booking
+      from users left join agg on agg.user_id = users.id
+      where ${customerUsers()} and ${inScope})`;
+}
+
+export const CUSTOMER_SORTS = ["nome", "recentes", "visita", "visitas"] as const;
+export type CustomerSort = (typeof CUSTOMER_SORTS)[number];
+export const CUSTOMER_FILTERS = ["", "marcado", "sumidos", "nunca", "faltas", "desativados"] as const;
+export type CustomerFilter = (typeof CUSTOMER_FILTERS)[number];
+
+/**
+ * Uma página da lista de Clientes, com os números do resumo. O banco filtra,
+ * ordena e conta; só os clientes da página vêm inteiros. `page` fora do
+ * intervalo vai para a última página.
+ */
+export async function listCustomers(
+  scope: Scope,
+  { q, filter, sort, page, pageSize }: { q: string; filter: CustomerFilter; sort: CustomerSort; page: number; pageSize: number },
+) {
+  const { services } = await getCatalog();
+  const now = nowInStudio();
+  const monthAgo = addDays(now.date, -30);
+  const cte = customersCte(scope, "lista", services, now);
+
+  const needle = normalize(q);
+  const digits = q.replace(/\D/g, "");
+  const conditions: SQL[] = [];
+  if (needle || digits.length >= 3) {
+    const byText = needle ? sql`position(${needle} in ${fold(sql`name || ' ' || email`)}) > 0` : sql`false`;
+    const byPhone = digits.length >= 3 ? sql`position(${digits} in phone) > 0` : sql`false`;
+    conditions.push(sql`(${byText} or ${byPhone})`);
+  }
+  if (filter === "marcado") conditions.push(sql`next_booking is not null`);
+  if (filter === "sumidos") conditions.push(sql`next_booking is null and last_visit is not null and last_visit->>'date' < ${monthAgo}`);
+  if (filter === "nunca") conditions.push(sql`coalesce(visits, 0) = 0`);
+  if (filter === "faltas") conditions.push(sql`coalesce(missed, 0) > 0`);
+  if (filter === "desativados") conditions.push(sql`disabled_at is not null`);
+  const match = conditions.length ? sql.join(conditions, sql` and `) : sql`true`;
+
+  const [stats] = (
+    await orm.execute<{ total: number; recent: number; with_next: number; email: number; mensagem: number; matched: number }>(sql`
+      with ${cte} select
+        count(*)::int as total,
+        (count(*) filter (where to_char(created_at at time zone 'UTC', 'YYYY-MM-DD') >= ${monthAgo}))::int as recent,
+        (count(*) filter (where next_booking is not null))::int as with_next,
+        (count(*) filter (where consent->'email' = 'true'::jsonb))::int as email,
+        (count(*) filter (where consent->'mensagem' = 'true'::jsonb))::int as mensagem,
+        (count(*) filter (where ${match}))::int as matched
+      from base`)
+  ).rows;
+
+  const pages = Math.max(1, Math.ceil(stats.matched / pageSize));
+  const current = Math.min(Math.max(1, page), pages);
+  // `collate "C"`: a mesma ordem em qualquer banco (o padrão do Postgres pode ignorar espaços).
+  const byName = sql`${fold(sql`name`)} collate "C", name collate "C", seq`;
+  const order = {
+    nome: byName,
+    recentes: sql`created_at desc, seq`,
+    visitas: sql`coalesce(visits, 0) desc, ${byName}`,
+    visita: sql`(last_visit->>'date') || ' ' || (last_visit->>'time') desc nulls last, ${byName}`,
+  }[sort];
+  const numbers = stats.matched
+    ? (
+        await orm.execute<CustomerNumbers>(sql`
+          with ${cte} select * from base where ${match} order by ${order}
+          limit ${pageSize} offset ${(current - 1) * pageSize}`)
+      ).rows
+    : [];
+  const { users } = numbers.length
+    ? await readParts({ users: sql`${col(usersTable, "id")} in (${sql.join(numbers.map((n) => sql`${n.id}`), sql`, `)})` })
+    : { users: [] };
+  const byId = new Map(users.map((u) => [u.id, u]));
+  const rows = numbers.flatMap((n) => (byId.has(n.id) ? [summaryOf(byId.get(n.id)!, n)] : []));
+
+  return {
+    rows,
+    matched: stats.matched,
+    page: current,
+    pages,
+    stats: { total: stats.total, recent: stats.recent, withNext: stats.with_next, email: stats.email, mensagem: stats.mensagem },
+  };
 }
 
 /** Igual a `getCustomers`, sobre um banco já lido. */

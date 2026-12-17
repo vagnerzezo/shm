@@ -233,3 +233,7 @@ Para ficar abaixo de 1 GB/mês, o próximo passo seria diminuir os horários liv
 Pico na rodada de 16/12 (com a paginação; o pico não usa essas telas): mediana / pior de 4,6 / 6,7 s nas consultas, 3,0 / 5,1 s nos agendamentos e 3,0 / 3,9 s nas mensagens, sem falhas. A diferença para a rodada anterior é da rede até o banco nos EUA.
 
 Pico na rodada de 17/12 (com Conversas paginada): mediana / pior de 4,9 / 5,9 s nas consultas, 2,6 / 4,9 s nos agendamentos e 3,0 / 3,7 s nas mensagens, sem falhas. Mesma leitura das rodadas anteriores: o tempo é da distância até o banco de teste nos EUA.
+
+**Horários livres mais leves (17/12 à noite, branch `perf/horarios-livres`):** o `getBookingBusy` lê só as 5 colunas que a conta usa (data, hora, serviço, profissional e se a reserva é do cliente), em linhas, em vez do JSON da reserva inteira com o nome de cada campo. Com 1 ano: **84,5 KB → 17,4 KB** por consulta (0,74 → 0,37 s daqui).
+
+**Tráfego estimado por mês, 1 ano de dados (17/12 à noite): 0,73 GB** (era 1,1 GB). **Meta de < 1 GB/mês cumprida.** O que mais pesa agora é a moldura do painel (~118 KB por tela da equipe). Pico: mediana / pior de 4,2 / 5,8 s nas consultas, 2,6 / 4,4 s nos agendamentos e 2,9 / 3,7 s nas mensagens, sem falhas (mesma leitura: distância até o banco de teste nos EUA).

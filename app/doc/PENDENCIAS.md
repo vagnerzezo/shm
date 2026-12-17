@@ -1,17 +1,23 @@
 # Pendências — Studio Heitor Macks (SHM)
 
 **Atualizado em:** 2026-12-17.
-**Estado atual:** site em produção em https://shm-eta.vercel.app (deploy automático a cada push na `main`; desde 2026-12-01 os ajustes passam antes pela branch `homolog`, ver "Branches" no `README.md`), banco no projeto Neon `shm` com as migrações até a `0012` (a `0012`, dos índices, aplicada na produção, no `dev` e no banco de teste em 2026-12-16). Em 2026-11-27 o **redesign completo** (área do cliente + painel de admin e barbeiro, celular e computador) foi para a `main` e para a produção. Desenvolvimento no branch `dev` do Neon (ver "Banco do desenvolvimento" abaixo).
+**Estado atual:** site em produção em https://shm-eta.vercel.app (deploy automático a cada push na `main`; desde 2026-12-01 os ajustes passam antes pela branch `homolog`, ver "Branches" no `README.md`), banco no projeto Neon `shm` com as migrações até a `0013` (a `0013`, que apaga as colunas antigas `professional`, aplicada na produção, no `dev` e no banco de teste em 2026-12-17). Em 2026-11-27 o **redesign completo** (área do cliente + painel de admin e barbeiro, celular e computador) foi para a `main` e para a produção. Desenvolvimento no branch `dev` do Neon (ver "Banco do desenvolvimento" abaixo).
 
 Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o produto.
 
 ## Onde paramos (2026-12-17)
 
 **Próximos passos:**
-1. Conferir na produção o "Mostrar mais" do Chat (só aparece com mais de 30 clientes). O resto foi conferido logado como admin em 17/12, no `pnpm dev` com o banco `dev` (4 clientes): lista de Conversas, abrir conversa, busca ("milh" deixa só o Milheiro, a conversa aberta continua), aba "Todos os clientes", Clientes e Histórico; sem erros no console nem no servidor.
-2. Depois de alguns dias sem problema: a migração `0013` (apaga as colunas antigas `professional`).
-3. Decisão do dono: Neon pago e Vercel Pro (ver "Decisão do dono" abaixo).
-4. Se quiser o tráfego abaixo de 1 GB/mês (hoje ~1,1 GB com 1 ano de dados): diminuir os horários livres (85 KB por consulta) ou o sino do painel (118 KB por tela). Detalhes em `RELATORIO_CAPACIDADE.md`, seção 9.
+1. **Publicar a leva de 17/12 à noite** (`homolog` em `f67eec2`, ainda não na `main`): horários livres mais leves (branch `perf/horarios-livres`) e o arquivo da migração `0013` (já rodada nos bancos). Precisa do ok do dono para o push.
+2. Decisão do dono: Neon pago e Vercel Pro (ver "Decisão do dono" abaixo).
+3. Por último: domínio próprio (1.5).
+
+**Feito em 17/12 (à noite):**
+- **Migração `0013`** (branch `chore/migracao-0013`): apaga as colunas antigas `professional` de `users`, `services`, `reservations`, `closures` e `notifications`. Antes de rodar, conferido no `dev` e na produção que toda linha com o nome antigo tinha o `professional_id` (0 sem código). Rodada no banco de teste (326/326), no `dev` e na produção, nessa ordem; o site no ar respondeu 200 depois. Sem deploy necessário: o código não usa essas colunas desde 15/12.
+- **Horários livres mais leves** (branch `perf/horarios-livres`): `getBookingBusy` lê só data, hora, serviço, profissional e "é do cliente", em linhas, em vez do JSON da reserva inteira. Com 1 ano: 84,5 KB → **17,4 KB** por consulta; tráfego estimado **1,1 → 0,73 GB/mês** (meta de < 1 GB cumprida). Teste novo em `tests/read-parts.test.ts` (remarcação com `ignoreId`). Testes: 326/326. Conferido no navegador: "Corte com Heitor" em 18/12 pula de 12:45 para 15:00 por causa da reserva das 13:45.
+- **"Mostrar mais" do Chat conferido** no `dev` com 35 clientes temporários (apagados depois): 30 na lista + "Mostrar mais (9)", que traz os 39; busca "Temp 3" traz exatamente os 9 certos.
+- **Lembrete ao cliente ligado na produção**, 1 hora antes (o padrão da tela; dá para mudar em Configurações → Lembrete ao cliente).
+- Contas de teste apagadas da produção e presença da reserva de 09/12 marcada (ver "Antes (2026-12-15)").
 
 **Teste que depende da hora:** `tests/notifications.test.ts` ("aviso que muda de horário volta a ser novo") cria uma reserva de hoje às 00:30 e espera que já tenha passado; falha se a suíte rodar entre 00:00 e 00:30. Também: rodar a suíte com o Mac em repouso derruba as conexões com o banco de teste (`ECONNRESET`); usar `caffeinate -i pnpm test`.
 
@@ -39,7 +45,7 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 1. ✅ `0012` rodada no banco de produção e no branch `dev` do Neon, antes do push. Os 4 índices conferidos nos dois.
 2. ✅ Push da `homolog` na `main`. Deploy pronto em 34 s.
 3. ✅ `vercel inspect`: funções em `gru1`. `/agendamento`: 0,26 a 0,39 s (a primeira, com a função acordando, 0,79 s; antes ~0,6 s).
-4. Falta, depois de alguns dias sem problema: a `0013`, que apaga as colunas antigas `professional`.
+4. ✅ `0013` (apaga as colunas antigas `professional`) rodada em 17/12.
 
 **Decisão do dono (Task 10 do plano):** Neon pago (horas de processamento: ~100 a 125 h/mês contra 100 h grátis) e Vercel Pro (uso comercial). Resend grátis atende.
 
@@ -59,7 +65,7 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 
 Achados da mesma análise que não dependem do plano:
 - ~~contas de teste esquecidas na produção~~ **Apagadas em 2026-12-17** (com ok do dono, numa transação só): `admin@shm.test`, `heitor@shm.test`, `cliente@shm.test`, as duas `delivered+shm-…@resend.dev`, mais "vagner teste" (`heyzezo@live.com`) e "Milheiro teste" (`milheiro@test.com`), com as reservas, mensagens, sessões e avisos delas. Ficaram 3 contas; `vagnerzezo@live.com` é o admin (papel `admin`, todos os menus);
-- lembrete ao cliente nunca foi ligado (Configurações → Lembrete ao cliente);
+- ~~lembrete ao cliente nunca foi ligado~~ **Ligado em 2026-12-17**, 1 hora antes (Configurações → Lembrete ao cliente);
 - ~~5 de 6 reservas passadas sem presença marcada~~ **Resolvido em 2026-12-17:** as das contas de teste saíram com elas; a de 09/12 (`vagner@manux.com.br`, Barba com Jimmy) foi marcada "compareceu" com ok do dono. As 2 reservas da produção estão com presença.
 
 **Situação:** duas mudanças por dentro, sem tela nova (branches `feat/profissional-id` e `perf/agenda-consultas`), **publicadas em produção em 2026-12-15**: migração `0011` rodada na produção antes do push, deploy "Ready", site, login, agendamento e API respondendo 200, nenhuma reserva sem código depois do deploy. No mesmo dia foram publicadas duas correções de tela: a área do cliente usa a largura toda no computador, e o chat desce até o fim ao enviar mensagem (cliente e admin). Testes: 305/305 (incluindo `tests/read-parts.test.ts`); conferido no navegador no banco `dev` (renomear, adicionar e remover profissional, agenda, histórico, equipe, serviços, agendamento) e a API do barbeiro.
@@ -85,7 +91,7 @@ Achados da mesma análise que não dependem do plano:
 4. Logo depois do deploy, se alguém marcou horário entre a migração e o deploy (o código antigo grava só o nome; sem o código, a reserva fica com o profissional do serviço), preencher no banco de produção:
    `UPDATE reservations r SET professional_id = p.id FROM professionals p WHERE r.professional_id IS NULL AND r.professional = p.name AND p.removed_at IS NULL;`
    Para quase nunca precisar: migrar e subir em seguida.
-5. Depois de alguns dias sem problema: migração `0013` (a `0012` virou a dos índices em 16/12) apagando as colunas antigas `professional` (users, services, reservations, closures, notifications). O snapshot da `0012` ainda lista essas colunas, então o `drizzle-kit generate` gera o `DROP` sozinho.
+5. ✅ **Feito em 17/12:** migração `0013` (a `0012` virou a dos índices em 16/12) apagando as colunas antigas `professional` (users, services, reservations, closures, notifications). O snapshot da `0012` ainda lista essas colunas, então o `drizzle-kit generate` gera o `DROP` sozinho.
 
 ## Mais antes (2026-12-10)
 
@@ -358,7 +364,7 @@ Detalhes na seção "Andamento" de `app/doc/plans/2026-11-11-api-v1.md`.
 
 ## 5. Evolução da API e do banco (do mapeamento, seção 9)
 
-- ~~**Profissional como entidade com id**~~ **Feito (2026-12-15):** ver "Onde paramos". Falta a migração `0013` que apaga as colunas antigas (a `0012` são os índices de 16/12).
+- ~~**Profissional como entidade com id**~~ **Feito (2026-12-15):** ver "Onde paramos". A migração `0013`, que apaga as colunas antigas, rodou em 17/12.
 - ~~Trocar o `readDb` por **consultas sob medida** na agenda e nos horários livres~~ **Feito (2026-12-15):** ver "Onde paramos". O resto (gravações, e-mails, lembretes, login e telas do admin) está no plano `app/doc/plans/2026-12-15-otimizacao-banco.md`.
 - **CORS**, **limite de requisições geral** e **chave de idempotência** em `POST /reservations`, se o app precisar.
 - Integrações futuras: WhatsApp como canal de mensagem e pagamento online (fora do escopo atual).

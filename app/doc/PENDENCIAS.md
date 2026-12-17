@@ -58,7 +58,7 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 10. planos pagos (Neon por horas de processamento, Vercel Pro por uso comercial), que é decisão do dono.
 
 Achados da mesma análise que não dependem do plano:
-- contas de teste esquecidas na produção (`admin@shm.test`, `heitor@shm.test`, `cliente@shm.test`, criadas em 29/11), mais as duas temporárias de 15/12 (`delivered+shm-cliente@resend.dev`, `delivered+shm-barbeiro@resend.dev`): apagar;
+- ~~contas de teste esquecidas na produção~~ **Apagadas em 2026-12-17** (com ok do dono, numa transação só): `admin@shm.test`, `heitor@shm.test`, `cliente@shm.test`, as duas `delivered+shm-…@resend.dev`, mais "vagner teste" (`heyzezo@live.com`) e "Milheiro teste" (`milheiro@test.com`), com as reservas, mensagens, sessões e avisos delas. Ficaram 3 contas; `vagnerzezo@live.com` é o admin (papel `admin`, todos os menus);
 - lembrete ao cliente nunca foi ligado (Configurações → Lembrete ao cliente);
 - 5 de 6 reservas passadas sem presença marcada.
 

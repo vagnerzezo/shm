@@ -8,7 +8,7 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 ## Onde paramos (2026-12-17)
 
 **Próximos passos:**
-1. Conferir logado no painel a lista de Conversas paginada (já publicada na `main`, `83b3e1f`): a lista, o "Mostrar mais", a busca e abrir uma conversa; conferir também Clientes e Histórico (paginados em 16/12), que não deu para testar logado daqui.
+1. Conferir na produção o "Mostrar mais" do Chat (só aparece com mais de 30 clientes). O resto foi conferido logado como admin em 17/12, no `pnpm dev` com o banco `dev` (4 clientes): lista de Conversas, abrir conversa, busca ("milh" deixa só o Milheiro, a conversa aberta continua), aba "Todos os clientes", Clientes e Histórico; sem erros no console nem no servidor.
 2. Depois de alguns dias sem problema: a migração `0013` (apaga as colunas antigas `professional`).
 3. Decisão do dono: Neon pago e Vercel Pro (ver "Decisão do dono" abaixo).
 4. Se quiser o tráfego abaixo de 1 GB/mês (hoje ~1,1 GB com 1 ano de dados): diminuir os horários livres (85 KB por consulta) ou o sino do painel (118 KB por tela). Detalhes em `RELATORIO_CAPACIDADE.md`, seção 9.

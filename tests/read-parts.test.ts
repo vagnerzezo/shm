@@ -59,6 +59,12 @@ describe("leituras parciais do banco", () => {
     const from = nowInStudio().date;
     assert.deepEqual(await getBookingBusy(USERS.cliente.id), busyFrom(db.reservations, services, { ownerId: USERS.cliente.id, from }));
     assert.deepEqual(await getBookingBusy(), busyFrom(db.reservations, services, { from }));
+    // Remarcação: a reserva que está sendo trocada não bloqueia os vizinhos.
+    const moving = db.reservations.find((r) => r.date >= from && !isCancelled(r))!.id;
+    assert.deepEqual(
+      await getBookingBusy(USERS.cliente.id, moving),
+      busyFrom(db.reservations, services, { ownerId: USERS.cliente.id, ignoreId: moving, from }),
+    );
     const mine = await getReservations(USERS.cliente.id);
     assert.deepEqual(
       mine.map((r) => r.id).sort(),

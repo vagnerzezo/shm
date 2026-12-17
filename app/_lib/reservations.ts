@@ -2,7 +2,7 @@ import { freeProfessionals, nowInStudio, pickProfessional, toMinutes, type Avail
 import type { Scope } from "./access";
 import { catalogOf, type NameOf } from "./catalog";
 import { and, sql, type SQL } from "drizzle-orm";
-import { col, expiredNotices, readParts, updateParts, type Db, type Role, type StoredReservation } from "./db";
+import { col, expiredNotices, orm, readParts, updateParts, type Db, type Role, type StoredReservation } from "./db";
 import { reservations as reservationsTable, users as usersTable } from "./db-schema";
 import { pushReservationNotice } from "./notifications";
 import { findService, type Service } from "./services";
@@ -173,15 +173,29 @@ export function busyFrom(
   });
 }
 
-/** Horários ocupados para o agendamento do cliente (sem `userId`: visitante). */
+/**
+ * Horários ocupados para o agendamento do cliente (sem `userId`: visitante).
+ * Lê só as 5 colunas que a conta usa, em linhas (sem o JSON com o nome de cada
+ * campo do `readParts`), na mesma ordem de `busyFrom`.
+ */
 export async function getBookingBusy(userId?: string, ignoreId?: string): Promise<Busy[]> {
   const from = nowInStudio().date;
-  const db = await readParts({
-    reservations: reservationsWhere({ from, includeCancelled: false }),
-    services: true,
-    professionals: true,
+  const [catalog, result] = await Promise.all([
+    readParts({ services: true, professionals: true }),
+    orm.execute<{ date: string; time: string; service_id: string; professional_id: string | null; mine: boolean }>(sql`
+      select date::text as date, time, service_id, professional_id, user_id = ${userId ?? ""} as mine
+      from reservations
+      where date >= ${from} and cancelled_at is null${ignoreId ? sql` and id <> ${ignoreId}` : sql``}
+      order by seq`),
+  ]);
+  const { services } = catalogOf(catalog);
+  return result.rows.flatMap((r) => {
+    const service = findService(services, r.service_id);
+    if (!service) return [];
+    const start = toMinutes(r.time);
+    const slot = { date: r.date, start, end: start + service.durationMinutes };
+    return [r.mine ? slot : { ...slot, professionalId: professionalIdOf({ professionalId: r.professional_id ?? undefined }, service) }];
   });
-  return busyFrom(db.reservations, catalogOf(db).services, { ownerId: userId, ignoreId, from });
 }
 
 /**

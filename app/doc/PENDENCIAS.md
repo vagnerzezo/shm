@@ -60,7 +60,7 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 Achados da mesma análise que não dependem do plano:
 - ~~contas de teste esquecidas na produção~~ **Apagadas em 2026-12-17** (com ok do dono, numa transação só): `admin@shm.test`, `heitor@shm.test`, `cliente@shm.test`, as duas `delivered+shm-…@resend.dev`, mais "vagner teste" (`heyzezo@live.com`) e "Milheiro teste" (`milheiro@test.com`), com as reservas, mensagens, sessões e avisos delas. Ficaram 3 contas; `vagnerzezo@live.com` é o admin (papel `admin`, todos os menus);
 - lembrete ao cliente nunca foi ligado (Configurações → Lembrete ao cliente);
-- 5 de 6 reservas passadas sem presença marcada.
+- ~~5 de 6 reservas passadas sem presença marcada~~ **Resolvido em 2026-12-17:** as das contas de teste saíram com elas; a de 09/12 (`vagner@manux.com.br`, Barba com Jimmy) foi marcada "compareceu" com ok do dono. As 2 reservas da produção estão com presença.
 
 **Situação:** duas mudanças por dentro, sem tela nova (branches `feat/profissional-id` e `perf/agenda-consultas`), **publicadas em produção em 2026-12-15**: migração `0011` rodada na produção antes do push, deploy "Ready", site, login, agendamento e API respondendo 200, nenhuma reserva sem código depois do deploy. No mesmo dia foram publicadas duas correções de tela: a área do cliente usa a largura toda no computador, e o chat desce até o fim ao enviar mensagem (cliente e admin). Testes: 305/305 (incluindo `tests/read-parts.test.ts`); conferido no navegador no banco `dev` (renomear, adicionar e remover profissional, agenda, histórico, equipe, serviços, agendamento) e a API do barbeiro.
 

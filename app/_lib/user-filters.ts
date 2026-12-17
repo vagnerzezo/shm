@@ -16,3 +16,6 @@ export const staffUsers = () => sql`(${col(users, "role")} in ('admin', 'barbeir
 
 /** Todas as contas menos as que são da equipe pelo `role`. */
 export const notStaffUsers = () => sql`(${col(users, "role")} is null or ${col(users, "role")} not in ('admin', 'barbeiro'))`;
+
+/** Clientes: nem `role` da equipe nem e-mail de `ADMIN_EMAILS` (o mesmo que `roleOf(u) === "cliente"`). */
+export const customerUsers = () => sql`(${notStaffUsers()} and not ${adminEmails()})`;

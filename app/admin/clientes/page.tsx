@@ -6,10 +6,9 @@ import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, PlusIcon, SearchIcon }
 import { PanelHeader } from "@/app/_components/panel-header";
 import { card, EmptyState, fieldClass, PageTitle, primaryButton, secondaryButton, fabClass } from "@/app/_components/ui";
 import { requireMenu } from "@/app/_lib/auth";
-import { addDays, nowInStudio } from "@/app/_lib/availability";
 import { initials } from "@/app/_lib/chat-format";
-import { getCustomers, type CustomerSummary } from "@/app/_lib/customers";
-import { formatPhone, normalize, oneParam as one, shortDate } from "@/app/_lib/format";
+import { listCustomers, type CustomerFilter, type CustomerSort } from "@/app/_lib/customers";
+import { formatPhone, oneParam as one, shortDate } from "@/app/_lib/format";
 import { formatPrice } from "@/app/_lib/services";
 import { cn } from "@/lib/utils";
 import { CustomerRowMenu } from "./customer-row-menu";
@@ -20,13 +19,13 @@ export const metadata: Metadata = {
 
 const PAGE_SIZE = 25;
 
-const sorts = [
+const sorts: { id: CustomerSort; label: string }[] = [
   { id: "nome", label: "Nome (A–Z)" },
   { id: "recentes", label: "Cadastro mais recente" },
   { id: "visita", label: "Última visita" },
   { id: "visitas", label: "Mais visitas" },
-] as const;
-type Sort = (typeof sorts)[number]["id"];
+];
+type Sort = CustomerSort;
 
 const filters = [
   { id: "", label: "Todos" },
@@ -35,21 +34,7 @@ const filters = [
   { id: "nunca", label: "Nunca vieram" },
   { id: "faltas", label: "Com faltas" },
   { id: "desativados", label: "Desativados" },
-] as const;
-
-function sortCustomers(list: CustomerSummary[], sort: Sort) {
-  const byName = (a: CustomerSummary, b: CustomerSummary) => a.name.localeCompare(b.name, "pt-BR");
-  return [...list].sort((a, b) => {
-    if (sort === "recentes") return b.createdAt.localeCompare(a.createdAt);
-    if (sort === "visitas") return b.visits - a.visits || byName(a, b);
-    if (sort === "visita") {
-      const ka = a.lastVisit ? `${a.lastVisit.date} ${a.lastVisit.time}` : "";
-      const kb = b.lastVisit ? `${b.lastVisit.date} ${b.lastVisit.time}` : "";
-      return kb.localeCompare(ka) || byName(a, b);
-    }
-    return byName(a, b);
-  });
-}
+] as const satisfies { id: CustomerFilter; label: string }[];
 
 export default async function ClientesPage(props: PageProps<"/admin/clientes">) {
   const { scope, myName } = await requireMenu("clientes", "/admin/clientes");
@@ -58,34 +43,14 @@ export default async function ClientesPage(props: PageProps<"/admin/clientes">) 
   const sort: Sort = sorts.some((s) => s.id === one(params.ordem)) ? (one(params.ordem) as Sort) : "nome";
   const filter = filters.some((f) => f.id === one(params.filtro)) ? one(params.filtro) : "";
 
-  const now = nowInStudio();
-  const monthAgo = addDays(now.date, -30);
-  const all = await getCustomers(scope);
-  const needle = normalize(q);
-  const digits = q.replace(/\D/g, "");
-
-  const rows = sortCustomers(
-    all.filter((c) => {
-      if (
-        needle &&
-        !normalize(`${c.name} ${c.email}`).includes(needle) &&
-        !(digits.length >= 3 && c.phone.includes(digits))
-      ) {
-        return false;
-      }
-      if (filter === "marcado") return Boolean(c.nextBooking);
-      if (filter === "sumidos") return !c.nextBooking && Boolean(c.lastVisit) && c.lastVisit!.date < monthAgo;
-      if (filter === "nunca") return c.visits === 0;
-      if (filter === "desativados") return Boolean(c.disabledAt);
-      if (filter === "faltas") return c.missed > 0;
-      return true;
-    }),
+  // O banco filtra, ordena e conta; só a página vem para cá.
+  const { rows: visible, matched, page, pages, stats: totals } = await listCustomers(scope, {
+    q,
+    filter: filter as CustomerFilter,
     sort,
-  );
-
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-  const page = Math.min(Math.max(1, Number(one(params.pagina)) || 1), pages);
-  const visible = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    page: Number(one(params.pagina)) || 1,
+    pageSize: PAGE_SIZE,
+  });
   const filtering = Boolean(q || filter || sort !== "nome");
   const activeFilters = [q, filter].filter(Boolean).length;
   const pageHref = (p: number) =>
@@ -100,14 +65,10 @@ export default async function ClientesPage(props: PageProps<"/admin/clientes">) 
       Object.entries({ q, filtro: filter, ordem: sort === "nome" ? "" : sort, ...patch }).filter(([, v]) => v),
     )}`;
   const stats = [
-    { label: "Clientes", short: "Clientes", value: String(all.length) },
-    { label: "Novos em 30 dias", short: "Novos 30 d", value: String(all.filter((c) => c.createdAt.slice(0, 10) >= monthAgo).length) },
-    { label: "Com horário marcado", short: "Com horário", value: String(all.filter((c) => c.nextBooking).length) },
-    {
-      label: "Aceitam e-mail / mensagem",
-      short: "E-mail/msg",
-      value: `${all.filter((c) => c.consent.email).length} / ${all.filter((c) => c.consent.mensagem).length}`,
-    },
+    { label: "Clientes", short: "Clientes", value: String(totals.total) },
+    { label: "Novos em 30 dias", short: "Novos 30 d", value: String(totals.recent) },
+    { label: "Com horário marcado", short: "Com horário", value: String(totals.withNext) },
+    { label: "Aceitam e-mail / mensagem", short: "E-mail/msg", value: `${totals.email} / ${totals.mensagem}` },
   ];
   const chips = (
     <div role="group" aria-label="Mostrar" className="flex flex-wrap gap-1.5">
@@ -160,7 +121,7 @@ export default async function ClientesPage(props: PageProps<"/admin/clientes">) 
       <PanelHeader
         actions={
           <span className="flex gap-2.5 max-lg:hidden">
-            {scope.all && all.length > 0 && (
+            {scope.all && totals.total > 0 && (
               <a href="/api/admin/exportar/clientes" download className={secondaryButton}>
                 <DownloadIcon className="size-[18px]" />
                 Exportar CSV
@@ -226,7 +187,7 @@ export default async function ClientesPage(props: PageProps<"/admin/clientes">) 
 
         {visible.length === 0 ? (
           <div className="p-4">
-            <EmptyState>{all.length === 0 ? "Nenhum cliente cadastrado ainda." : "Nenhum cliente encontrado."}</EmptyState>
+            <EmptyState>{totals.total === 0 ? "Nenhum cliente cadastrado ainda." : "Nenhum cliente encontrado."}</EmptyState>
           </div>
         ) : (
           <>
@@ -339,8 +300,8 @@ export default async function ClientesPage(props: PageProps<"/admin/clientes">) 
         <div className="flex items-center justify-between gap-3 border-t border-[#f0efee] px-4 py-3.5 text-[13px] text-[#5c5c5a]">
           <p>
             {pages > 1
-              ? `${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, rows.length)} de ${rows.length}`
-              : `${rows.length} ${rows.length === 1 ? "cliente" : "clientes"}`}
+              ? `${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, matched)} de ${matched}`
+              : `${matched} ${matched === 1 ? "cliente" : "clientes"}`}
           </p>
           {pages > 1 && (
             <nav aria-label="Páginas" className="flex gap-2">

@@ -1,11 +1,23 @@
 # Pendências — Studio Heitor Macks (SHM)
 
-**Atualizado em:** 2026-12-16.
-**Estado atual:** site em produção em https://shm-eta.vercel.app (deploy automático a cada push na `main`; desde 2026-12-01 os ajustes passam antes pela branch `homolog`, ver "Branches" no `README.md`), banco no projeto Neon `shm` com as migrações até a `0011` (aplicadas na produção, no `dev` e no banco de teste em 2026-12-15; a `0012`, dos índices, só no banco de teste em 2026-12-16). Em 2026-11-27 o **redesign completo** (área do cliente + painel de admin e barbeiro, celular e computador) foi para a `main` e para a produção. Desenvolvimento no branch `dev` do Neon (ver "Banco do desenvolvimento" abaixo).
+**Atualizado em:** 2026-12-17.
+**Estado atual:** site em produção em https://shm-eta.vercel.app (deploy automático a cada push na `main`; desde 2026-12-01 os ajustes passam antes pela branch `homolog`, ver "Branches" no `README.md`), banco no projeto Neon `shm` com as migrações até a `0012` (a `0012`, dos índices, aplicada na produção, no `dev` e no banco de teste em 2026-12-16). Em 2026-11-27 o **redesign completo** (área do cliente + painel de admin e barbeiro, celular e computador) foi para a `main` e para a produção. Desenvolvimento no branch `dev` do Neon (ver "Banco do desenvolvimento" abaixo).
 
 Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o produto.
 
-## Onde paramos (2026-12-16)
+## Onde paramos (2026-12-17)
+
+**Próximos passos:**
+1. **Publicar a lista de Conversas paginada:** está na `homolog` (local, `39b31c6`), não foi para o GitHub nem para a `main`. Sem migração. Precisa do ok do dono para o push.
+2. Depois de publicar: abrir o Chat no painel e conferir a lista, o "Mostrar mais", a busca e abrir uma conversa; conferir também Clientes e Histórico (paginados em 16/12), que não deu para testar logado daqui.
+3. Depois de alguns dias sem problema: a migração `0013` (apaga as colunas antigas `professional`).
+4. Decisão do dono: Neon pago e Vercel Pro (ver "Decisão do dono" abaixo).
+5. Se quiser o tráfego abaixo de 1 GB/mês (hoje ~1,1 GB com 1 ano de dados): diminuir os horários livres (85 KB por consulta) ou o sino do painel (118 KB por tela). Detalhes em `RELATORIO_CAPACIDADE.md`, seção 9.
+
+**Teste que depende da hora:** `tests/notifications.test.ts` ("aviso que muda de horário volta a ser novo") cria uma reserva de hoje às 00:30 e espera que já tenha passado; falha se a suíte rodar entre 00:00 e 00:30. Também: rodar a suíte com o Mac em repouso derruba as conexões com o banco de teste (`ECONNRESET`); usar `caffeinate -i pnpm test`.
+
+### Histórico desta etapa (2026-12-16 e 17)
+
 
 **Otimização do acesso ao banco feita, na branch `perf/otimizacao-banco` (junta na `homolog` e publicada na `main` em 16/12).** Plano: `app/doc/plans/2026-12-15-otimizacao-banco.md`; números em `RELATORIO_CAPACIDADE.md`, seção 9. Com 1 ano de dados, o tráfego estimado caiu de ~144 GB/mês para **~1,4 GB/mês** (grátis: 5 GB). O pico de 20 pessoas passou de minutos para segundos, sem falhas. Testes: 321/321 (pnpm test, 16/12, com o código final).
 

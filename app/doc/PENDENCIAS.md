@@ -7,7 +7,7 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 
 ## Onde paramos (2026-12-16)
 
-**Otimização do acesso ao banco feita, na branch `perf/otimizacao-banco` (junta na `homolog`, ainda não publicada).** Plano: `app/doc/plans/2026-12-15-otimizacao-banco.md`; números em `RELATORIO_CAPACIDADE.md`, seção 9. Com 1 ano de dados, o tráfego estimado caiu de ~144 GB/mês para **~1,4 GB/mês** (grátis: 5 GB). O pico de 20 pessoas passou de minutos para segundos, sem falhas. Testes: 321/321 (pnpm test, 16/12, com o código final).
+**Otimização do acesso ao banco feita, na branch `perf/otimizacao-banco` (junta na `homolog` e publicada na `main` em 16/12).** Plano: `app/doc/plans/2026-12-15-otimizacao-banco.md`; números em `RELATORIO_CAPACIDADE.md`, seção 9. Com 1 ano de dados, o tráfego estimado caiu de ~144 GB/mês para **~1,4 GB/mês** (grátis: 5 GB). O pico de 20 pessoas passou de minutos para segundos, sem falhas. Testes: 321/321 (pnpm test, 16/12, com o código final).
 
 **O que mudou (sem tela nova):**
 - `updateParts` em `db.ts`: grava lendo só as linhas que a ação usa, com travas por chave (`agenda|<data>`, `reserva|<id>`, `conta|<id>`, `email|<e-mail>`, `sino|<id>`, `lembretes`). Pega a trava global compartilhada; o `updateDb` (ações raras do admin) continua com ela exclusiva e espera as parciais. A gravação atualiza só as colunas que mudaram.
@@ -20,12 +20,11 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 
 **Ficou de fora (de propósito):** lista de Clientes e Histórico sem filtro ainda leem todas as reservas (2,3 MB com 1 ano; telas raras do admin). Exclusão de conta e as ações de equipe, catálogo, configurações e marketing continuam com `updateDb`.
 
-**Para ir para a produção (nesta ordem):**
-1. Rodar a `0012` no banco de produção **antes** do push na `main` (`node node_modules/drizzle-kit/bin.cjs migrate`). Só cria índices: o código antigo continua funcionando com ela.
-2. Rodar a `0012` no branch `dev` do Neon (com o `DATABASE_URL` do `.env.local` na linha de comando).
-3. Push da `homolog` na `main`.
-4. Depois do deploy: `vercel inspect <url>` deve mostrar `gru1`; medir `/agendamento` com `curl -w %{time_starttransfer}` (antes ~0,6 s).
-5. Depois de alguns dias sem problema: a `0013`, que apaga as colunas antigas `professional`.
+**Publicado em 16/12/2026** (`main` em `9e03d3d`):
+1. ✅ `0012` rodada no banco de produção e no branch `dev` do Neon, antes do push. Os 4 índices conferidos nos dois.
+2. ✅ Push da `homolog` na `main`. Deploy pronto em 34 s.
+3. ✅ `vercel inspect`: funções em `gru1`. `/agendamento`: 0,26 a 0,39 s (a primeira, com a função acordando, 0,79 s; antes ~0,6 s).
+4. Falta, depois de alguns dias sem problema: a `0013`, que apaga as colunas antigas `professional`.
 
 **Decisão do dono (Task 10 do plano):** Neon pago (horas de processamento: ~100 a 125 h/mês contra 100 h grátis) e Vercel Pro (uso comercial). Resend grátis atende.
 

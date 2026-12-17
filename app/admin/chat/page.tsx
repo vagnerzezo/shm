@@ -8,9 +8,9 @@ import { PanelHeader } from "@/app/_components/panel-header";
 import { PageTitle } from "@/app/_components/ui";
 import { markConversationReadAction, sendMessage } from "@/app/_lib/actions";
 import { requireMenu } from "@/app/_lib/auth";
-import { getConversations, getMessages } from "@/app/_lib/chat";
+import { CONVERSATIONS_PAGE, getChatCustomer, getMessages, listConversations } from "@/app/_lib/chat";
 import { initials } from "@/app/_lib/chat-format";
-import { formatPhone } from "@/app/_lib/format";
+import { formatPhone, oneParam } from "@/app/_lib/format";
 import { cn } from "@/lib/utils";
 import { CustomerList } from "./customer-list";
 import { chatHref, type ChatTab } from "./href";
@@ -20,12 +20,18 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminChatPage(props: PageProps<"/admin/chat">) {
-  const { cliente, ver } = await props.searchParams;
-  const tab: ChatTab = ver === "todos" ? "todos" : "conversas";
+  const params = await props.searchParams;
+  const cliente = oneParam(params.cliente);
+  const tab: ChatTab = oneParam(params.ver) === "todos" ? "todos" : "conversas";
+  const q = oneParam(params.q).slice(0, 100);
+  // Quantos clientes a lista mostra: de 30 em 30 ("Mostrar mais"), até 600.
+  const shown = Math.min(Math.max(CONVERSATIONS_PAGE, Math.floor(Number(oneParam(params.mostrar))) || 0), 600);
   const { scope, myName } = await requireMenu("chat", "/admin/chat");
-  // Barbeiro: só os clientes dele; cliente de outro não abre (fica sem seleção).
-  const conversations = await getConversations(scope);
-  const selected = conversations.find((c) => c.customer.id === cliente)?.customer ?? null;
+  // Só a página da lista vem do banco. Barbeiro: só os clientes dele; cliente de outro não abre (fica sem seleção).
+  const [list, selected] = await Promise.all([
+    listConversations(scope, { tab, q, limit: shown }),
+    cliente ? getChatCustomer(scope, cliente) : null,
+  ]);
   const messages = selected ? await getMessages(selected.id) : [];
 
   return (
@@ -54,7 +60,12 @@ export default async function AdminChatPage(props: PageProps<"/admin/chat">) {
         >
           {/* No celular mostra a lista ou a conversa; no computador, as duas lado a lado. */}
           <CustomerList
-            conversations={conversations}
+            conversations={list.conversations}
+            total={list.total}
+            withMessages={list.withMessages}
+            matched={list.matched}
+            shown={shown}
+            q={q}
             selectedId={selected?.id ?? null}
             tab={tab}
             className={selected ? "hidden lg:flex" : "flex"}
@@ -76,7 +87,7 @@ export default async function AdminChatPage(props: PageProps<"/admin/chat">) {
               header={
                 <>
                   <Link
-                    href={chatHref({ tab })}
+                    href={chatHref({ tab, q: q || undefined })}
                     aria-label="Voltar para a lista de clientes"
                     className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full hover:bg-black/5 lg:hidden"
                   >

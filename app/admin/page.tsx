@@ -8,7 +8,7 @@ import { requireAdmin } from "@/app/_lib/auth";
 import { addDays, formatLongDate, formatWeekday, nowInStudio } from "@/app/_lib/availability";
 import { endTime } from "@/app/_lib/booking";
 import { getCatalog } from "@/app/_lib/catalog";
-import { getConversations } from "@/app/_lib/chat";
+import { listConversations } from "@/app/_lib/chat";
 import { formatListTime, initials } from "@/app/_lib/chat-format";
 import { readParts } from "@/app/_lib/db";
 import { shortDate } from "@/app/_lib/format";
@@ -73,11 +73,11 @@ export default async function AdminHomePage() {
   const admin = await requireAdmin("/admin");
   const now = nowInStudio();
   const monday = weekStart(now.date);
-  const [agenda, catalog, db, conversations] = await Promise.all([
+  const [agenda, catalog, db, chat] = await Promise.all([
     getAgenda(monday, addDays(now.date, 7)),
     getCatalog(),
     readParts({ closures: true }),
-    getConversations(),
+    listConversations({ all: true }, { tab: "conversas", q: "", limit: 3 }),
   ]);
   const { professionals } = catalog;
 
@@ -91,7 +91,7 @@ export default async function AdminHomePage() {
     count: agenda.filter((r) => r.date === date).length,
   }));
   const nextDaysTotal = nextDays.reduce((sum, d) => sum + d.count, 0);
-  const recent = conversations.filter((c) => c.lastMessage).slice(0, 3);
+  const recent = chat.conversations;
   // Fechamentos que começam nas próximas duas semanas ou estão em andamento.
   const closures = db.closures
     .filter((c) => c.end >= now.date && c.start <= addDays(now.date, 14))

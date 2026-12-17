@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { before, describe, test } from "node:test";
 import { scopeOf } from "../app/_lib/access";
 import { addDays, nowInStudio } from "../app/_lib/availability";
-import { customersFrom, listCustomers, type CustomerFilter, type CustomerSort, type CustomerSummary } from "../app/_lib/customers";
+import { conversationsFrom, getChatCustomer, listConversations, type Conversation } from "../app/_lib/chat";
+import { customersFrom, getScopedCustomerIds, listCustomers, type CustomerFilter, type CustomerSort, type CustomerSummary } from "../app/_lib/customers";
 import { dbQueryCount, readDb, updateDb } from "../app/_lib/db";
 import { normalize } from "../app/_lib/format";
 import { filterHistory, PAGE_SIZE, parseFilters, queryHistory, summarize } from "../app/_lib/history";
@@ -81,6 +82,17 @@ describe("listas paginadas do admin", () => {
           ...(i % 5 === 1 && { professionalId: "jimmy" }),
           ...(offset < 0 && i % 8 === 3 && { attendance: "faltou" as const }),
           ...(i % 9 === 4 && { cancelledAt: new Date().toISOString() }),
+        });
+      }
+      // Mensagens: lidas e não lidas, dos dois lados, e horários repetidos (empate).
+      for (let i = 0; i < 40; i++) {
+        db.messages.push({
+          id: `lista-m${i}`,
+          customerId: i % 7 === 6 ? USERS.cliente.id : `lista-${i % 6}`,
+          from: i % 3 === 0 ? "admin" : "cliente",
+          text: `mensagem ${i}`,
+          createdAt: new Date(Date.UTC(2026, 11, 1 + (i % 12), 12, i % 5 === 0 ? 0 : i)).toISOString(),
+          ...(i % 4 === 0 && { readAt: new Date().toISOString() }),
         });
       }
     });
@@ -178,5 +190,46 @@ describe("listas paginadas do admin", () => {
     await queryHistory(parseFilters({}), now, { all: true }, 1);
     await listCustomers({ all: true }, { q: "", filter: "", sort: "nome", page: 1, pageSize: 25 });
     assert.ok(dbQueryCount() - before <= 8, `${dbQueryCount() - before} consultas`);
+  });
+
+  test("chat: lista paginada, abas e busca iguais à lista antiga", async () => {
+    const db = await readDb();
+    const heitor = scopeOf(await me(USERS.heitor.id));
+    /** A lista inteira com o filtro que a tela fazia no navegador. */
+    const oldList = (all: Conversation[], tab: "conversas" | "todos", query: string) => {
+      const q = normalize(query.trim());
+      const digits = query.replace(/\D/g, "");
+      const base = q || tab === "todos" ? all : all.filter((c) => c.lastMessage);
+      return base.filter(
+        ({ customer }) =>
+          !q || normalize(customer.name).includes(q) || customer.email.includes(q) || (digits.length > 0 && customer.phone.includes(digits)),
+      );
+    };
+    for (const scope of [{ all: true } as const, heitor]) {
+      const allowed = await getScopedCustomerIds(scope);
+      const all = conversationsFrom(db, allowed);
+      for (const [tab, q] of [["conversas", ""], ["todos", ""], ["conversas", "ana"], ["todos", "ÁLVARO"], ["conversas", "0002"], ["todos", "shm.test"], ["conversas", "nada"]] as const) {
+        const expected = oldList(all, tab, q);
+        for (const limit of [3, 30]) {
+          const label = `${JSON.stringify(scope)} ${tab} q=${q} ${limit}`;
+          const got = await listConversations(scope, { tab, q, limit });
+          assert.equal(got.matched, expected.length, label);
+          assert.equal(got.total, all.length, label);
+          assert.equal(got.withMessages, all.filter((c) => c.lastMessage).length, label);
+          assert.deepEqual(got.conversations, expected.slice(0, limit), label);
+        }
+      }
+      // Abre a conversa de quem o escopo vê, mesmo fora da página; de outro, não.
+      for (const id of [USERS.cliente.id, "lista-3", USERS.heitor.id, "ninguem"]) {
+        const customer = all.find((c) => c.customer.id === id)?.customer ?? null;
+        assert.deepEqual(await getChatCustomer(scope, id), customer, `${JSON.stringify(scope)} ${id}`);
+      }
+    }
+  });
+
+  test("chat: lista com poucas consultas", async () => {
+    const before = dbQueryCount();
+    await listConversations({ all: true }, { tab: "conversas", q: "", limit: 30 });
+    assert.ok(dbQueryCount() - before <= 3, `${dbQueryCount() - before} consultas`);
   });
 });

@@ -1,11 +1,14 @@
 import type { Scope } from "./access";
 import { roleOf } from "./auth";
-import { customersFrom, getScopedCustomerIds } from "./customers";
-import { and, sql } from "drizzle-orm";
+import { customersFrom, getScopedCustomerIds, scopedCustomersSql } from "./customers";
+import { getCatalog } from "./catalog";
+import { normalize } from "./format";
+import { fold } from "./list-sql";
+import { and, sql, type SQL } from "drizzle-orm";
 import { col, orm, readParts, schedulePush, updateParts, type ChatMessage, type Db, type User } from "./db";
 import { messages as messagesTable, users as usersTable } from "./db-schema";
 import { chatPushMessages } from "./push/chat-recipients";
-import { notStaffUsers as notStaff, staffUsers as staff } from "./user-filters";
+import { customerUsers, notStaffUsers as notStaff, staffUsers as staff } from "./user-filters";
 
 export type Conversation = {
   customer: { id: string; name: string; phone: string; email: string };
@@ -39,6 +42,73 @@ export async function getConversations(scope?: Scope): Promise<Conversation[]> {
     .orderBy(usersTable.seq);
   const lean = users.map((u) => ({ ...u, role: (u.role ?? undefined) as User["role"] }) as User);
   return conversationsFrom({ users: lean, messages }, allowed);
+}
+
+export { CONVERSATIONS_PAGE } from "./chat-page";
+
+/**
+ * Lista do chat, paginada no banco: os primeiros `limit` clientes na ordem de
+ * `getConversations`. "conversas" traz só quem já trocou mensagem; "todos" ou
+ * uma busca (nome, e-mail ou telefone, como a busca da tela) trazem todos.
+ */
+export async function listConversations(
+  scope: Scope,
+  { tab, q, limit }: { tab: "conversas" | "todos"; q: string; limit: number },
+) {
+  const inScope = scope.all ? sql`true` : scopedCustomersSql(scope, (await getCatalog()).services);
+  const needle = normalize(q.trim());
+  const digits = q.replace(/\D/g, "");
+  const conditions: SQL[] = [];
+  if (needle) {
+    const byPhone = digits ? sql`position(${digits} in phone) > 0` : sql`false`;
+    conditions.push(sql`(position(${needle} in ${fold(sql`name`)}) > 0 or position(${needle} in email) > 0 or ${byPhone})`);
+  } else if (tab === "conversas") {
+    conditions.push(sql`last_id is not null`);
+  }
+  const match = conditions.length ? sql.join(conditions, sql` and `) : sql`true`;
+  // Última mensagem de cada cliente (empate: a gravada antes) e as não lidas, como em `conversationsFrom`.
+  const base = sql`
+    last as (select distinct on (customer_id) customer_id, id, created_at from messages order by customer_id, created_at desc, seq),
+    unread as (select customer_id, count(*)::int as n from messages where "from" = 'cliente' and read_at is null group by customer_id),
+    base as (
+      select users.id, users.seq, users.name, users.phone, users.email, last.id as last_id, last.created_at as last_at,
+        coalesce(unread.n, 0) as unread
+      from users left join last on last.customer_id = users.id left join unread on unread.customer_id = users.id
+      where ${customerUsers()} and ${inScope})`;
+
+  const [counts] = (
+    await orm.execute<{ total: number; with_messages: number; matched: number }>(sql`
+      with ${base} select count(*)::int as total, (count(*) filter (where last_id is not null))::int as with_messages,
+        (count(*) filter (where ${match}))::int as matched
+      from base`)
+  ).rows;
+  const page = counts.matched
+    ? (
+        await orm.execute<{ id: string; name: string; phone: string; email: string; last_id: string | null; unread: number }>(sql`
+          with ${base} select id, name, phone, email, last_id, unread from base where ${match}
+          order by last_at desc nulls last, ${fold(sql`name`)} collate "C", name collate "C", seq
+          limit ${Math.max(1, limit)}`)
+      ).rows
+    : [];
+  const lastIds = page.flatMap((r) => (r.last_id ? [r.last_id] : []));
+  const { messages } = lastIds.length
+    ? await readParts({ messages: sql`${col(messagesTable, "id")} in (${sql.join(lastIds.map((id) => sql`${id}`), sql`, `)})` })
+    : { messages: [] };
+  const byId = new Map(messages.map((m) => [m.id, m]));
+  const conversations: Conversation[] = page.map((r) => ({
+    customer: { id: r.id, name: r.name, phone: r.phone, email: r.email },
+    lastMessage: (r.last_id && byId.get(r.last_id)) || null,
+    unread: r.unread,
+  }));
+  return { conversations, total: counts.total, withMessages: counts.with_messages, matched: counts.matched };
+}
+
+/** Um cliente do chat, se existe e o escopo o vê (para abrir a conversa mesmo fora da página da lista). */
+export async function getChatCustomer(scope: Scope, id: string): Promise<Conversation["customer"] | null> {
+  const inScope = scope.all ? sql`true` : scopedCustomersSql(scope, (await getCatalog()).services);
+  const rows = await orm.execute<Conversation["customer"]>(sql`
+    select id, name, phone, email from users where id = ${id} and ${customerUsers()} and ${inScope}`);
+  return rows.rows[0] ?? null;
 }
 
 /** Igual a `getConversations`, sobre um banco já lido. `allowed`: clientes que o escopo vê (`null` = todos). */

@@ -1,38 +1,59 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { CountBadge } from "@/app/_components/client/ui";
 import { SearchIcon } from "@/app/_components/icons";
 import { formatListTime, initials } from "@/app/_lib/chat-format";
 import type { Conversation } from "@/app/_lib/chat";
-import { normalize } from "@/app/_lib/format";
+import { CONVERSATIONS_PAGE } from "@/app/_lib/chat-page";
 import { cn } from "@/lib/utils";
 import { chatHref, type ChatTab } from "./href";
 
+/** Espera depois da última tecla antes de buscar no servidor. */
+const SEARCH_DELAY_MS = 300;
+
 export function CustomerList({
   conversations,
+  total,
+  withMessages,
+  matched,
+  shown,
+  q: searched,
   selectedId,
   tab,
   className,
 }: {
+  /** Só a página da lista (o servidor já filtrou e ordenou). */
   conversations: Conversation[];
+  /** Clientes que o escopo vê, com e sem conversa. */
+  total: number;
+  /** Clientes com alguma mensagem (o número da aba "Conversas"). */
+  withMessages: number;
+  /** Clientes que passam na aba ou na busca (a lista mostra os primeiros `shown`). */
+  matched: number;
+  shown: number;
+  /** Busca já feita (vem da URL). */
+  q: string;
   selectedId: string | null;
   /** "Conversas" mostra só quem já trocou mensagem; a busca procura em todos. */
   tab: ChatTab;
   className?: string;
 }) {
-  const [query, setQuery] = useState("");
-  const q = normalize(query.trim());
-  const digits = query.replace(/\D/g, "");
-  const withMessages = conversations.filter((c) => c.lastMessage);
-  const base = q || tab === "todos" ? conversations : withMessages;
-  const visible = base.filter(({ customer }) =>
-    !q ||
-    normalize(customer.name).includes(q) ||
-    customer.email.includes(q) ||
-    (digits.length > 0 && customer.phone.includes(digits)),
-  );
+  const router = useRouter();
+  const [query, setQuery] = useState(searched);
+  const q = query.trim();
+  // A busca roda no servidor: troca o `q` da URL um pouco depois da última tecla.
+  useEffect(() => {
+    if (q === searched) return;
+    const id = setTimeout(
+      () => router.replace(chatHref({ tab, cliente: selectedId ?? undefined, q: q || undefined }), { scroll: false }),
+      SEARCH_DELAY_MS,
+    );
+    return () => clearTimeout(id);
+  }, [q, searched, tab, selectedId, router]);
+  const visible = conversations;
 
   return (
     <aside
@@ -58,7 +79,7 @@ export function CustomerList({
           <nav aria-label="Mostrar" className="grid grid-cols-2 rounded-[10px] bg-[#f0efee] p-[3px]">
             {(
               [
-                ["conversas", `Conversas (${withMessages.length})`],
+                ["conversas", `Conversas (${withMessages})`],
                 ["todos", "Todos os clientes"],
               ] as const
             ).map(([id, label]) => (
@@ -82,7 +103,7 @@ export function CustomerList({
 
       {visible.length === 0 ? (
         <p className="p-6 text-center text-sm text-[#5c5c5a]">
-          {conversations.length === 0
+          {total === 0
             ? "Nenhum cliente cadastrado."
             : q
               ? "Nenhum cliente encontrado."
@@ -95,7 +116,7 @@ export function CustomerList({
             return (
               <li key={customer.id}>
                 <Link
-                  href={chatHref({ tab, cliente: customer.id })}
+                  href={chatHref({ tab, cliente: customer.id, q: searched || undefined, mostrar: shown > CONVERSATIONS_PAGE ? shown : undefined })}
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "flex items-center gap-3 rounded-[14px] p-3 transition",
@@ -139,6 +160,18 @@ export function CustomerList({
               </li>
             );
           })}
+          {matched > visible.length && (
+            <li className="p-2">
+              <Link
+                href={chatHref({ tab, cliente: selectedId ?? undefined, q: searched || undefined, mostrar: shown + CONVERSATIONS_PAGE })}
+                replace
+                scroll={false}
+                className="grid h-10 place-items-center rounded-[10px] border border-[#e7e5e4] text-[13px] font-semibold hover:border-[#121212]"
+              >
+                Mostrar mais ({matched - visible.length})
+              </Link>
+            </li>
+          )}
         </ul>
       )}
     </aside>

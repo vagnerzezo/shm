@@ -18,7 +18,9 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 - Migração **`0012`** (só índices): conversa por data, não lidas, agenda do profissional, sessões. **A remoção das colunas antigas `professional` passa a ser a `0013`** (o `drizzle-kit generate` gera sozinha; conferido).
 - `scripts/carga.ts`: teste de carga, só no banco de teste (`pnpm exec tsx --env-file=.env.test scripts/carga.ts 90 365`).
 
-**Clientes e Histórico paginados no banco (16/12, branch `perf/paginacao-admin`, junta na `homolog`):** o banco filtra, ordena, conta e devolve só as 25 linhas da página: 2,3 MB → ~20 KB com 1 ano (`listCustomers` em `customers.ts`, `queryHistory` em `history.ts`, SQL comum em `list-sql.ts`). Testes: 324/324. Ainda não publicado na `main`.
+**Clientes e Histórico paginados no banco (16/12, branch `perf/paginacao-admin`, junta na `homolog`):** o banco filtra, ordena, conta e devolve só as 25 linhas da página: 2,3 MB → ~20 KB com 1 ano (`listCustomers` em `customers.ts`, `queryHistory` em `history.ts`, SQL comum em `list-sql.ts`). Testes: 324/324. Publicado na `main` em 16/12 (`5720d64`).
+
+**Lista de Conversas paginada no banco (17/12, branch `perf/paginacao-conversas`, junta na `homolog`; ainda não publicada):** `listConversations` e `getChatCustomer` em `chat.ts`; o filtro de clientes do barbeiro virou `scopedCustomersSql` em `customers.ts`. A lista mostra 30 clientes, "Mostrar mais" soma 30 (até 600), a busca roda no servidor (`?q=`, 0,3 s depois da última tecla) e a conversa aberta carrega mesmo fora da página. O Início do admin pega só as 3 conversas recentes. Com 1 ano: 260 KB → 10 KB por recarga (a tela recarrega a cada 5 s). Tráfego estimado: 1,4 → 1,1 GB/mês. Testes: 326/326 (6 deles repetidos de manhã: à noite o Mac entrou em repouso e derrubou as conexões com o banco de teste).
 
 **Ficou de fora:** Exclusão de conta e as ações de equipe, catálogo, configurações e marketing continuam com `updateDb`.
 

@@ -191,7 +191,7 @@ Código da branch `perf/otimizacao-banco`, conforme o plano `plans/2026-12-15-ot
 | Moldura do cliente (contador do chat) | 0,1 KB | 0,8 KB | — |
 | Horários livres | 84 KB | 85 KB | (já parcial) |
 | Moldura do painel (sino e contador) | 103 KB | 108 KB | ~1,5 MB |
-| Conversas (admin / barbeiro) | 74 / 84 KB | 260 / 291 KB | 12 MB |
+| Conversas (admin / barbeiro) | 74 / 84 KB | 260 / 291 KB → **10 / 12 KB** (paginada no banco, 17/12) | 12 MB |
 | Abrir uma conversa | 16 KB | 18 KB | 12 MB |
 | Ficha do cliente | 5 KB | 5 KB | 12 MB |
 | Mandar mensagem | 7 KB | 7 KB | 12 MB + gravação |
@@ -221,6 +221,15 @@ O que sobra no pico é a fila das 5 conexões de um processo só, somada aos 150
 
 **Clientes e Histórico paginados no banco (16/12, branch `perf/paginacao-admin`):** o banco filtra, ordena, conta o resumo e devolve só as 25 linhas da página. Com 1 ano: Clientes 2,3 MB → 18 KB e Histórico sem filtro 2,3 MB → 20 KB, ~0,7 s daqui (4 consultas: catálogo, contagem, página, linhas da página). O CSV do histórico também filtra no banco. Essas telas não entram no cálculo de tráfego acima (são raras), então o 1,4 GB/mês não muda; cada vez que o admin abre uma delas, economiza ~2,3 MB.
 
-**O que mais pesa agora** (para chegar a < 1 GB/mês): as telas da equipe, ~0,8 GB/mês dos 1,4: a lista de Conversas (260 KB, traz todos os clientes com conversa) e a moldura do painel (108 KB por tela). Paginar a lista de Conversas é o próximo passo, se precisar.
+**Lista de Conversas paginada no banco (17/12, branch `perf/paginacao-conversas`):** o banco filtra (aba e busca), ordena e devolve só os 30 primeiros clientes; "Mostrar mais" traz mais 30. A busca agora roda no servidor (a lista atualiza 0,3 s depois da última tecla). Com 1 ano: 260 KB → 10,5 KB (admin) e 291 KB → 12 KB (barbeiro). A tela do chat se recarrega a cada 5 s com o chat aberto; antes, cada recarga trazia os 260 KB da lista, agora ~10 KB. O cálculo abaixo não conta essas recargas, então a economia real é maior.
+
+**Tráfego estimado por mês, 1 ano de dados (17/12): 1,1 GB** (era 1,4 GB). O que mais pesa agora:
+- **horários livres** (85 KB por consulta do cliente): ~0,5 GB/mês;
+- **moldura do painel** (sino e contador, ~118 KB por tela da equipe): ~0,35 GB/mês;
+- agenda da semana (69 KB), lembretes e agendamentos: o resto.
+
+Para ficar abaixo de 1 GB/mês, o próximo passo seria diminuir os horários livres (hoje leem as reservas de todos os dias abertos para agendamento) ou o sino.
 
 Pico na rodada de 16/12 (com a paginação; o pico não usa essas telas): mediana / pior de 4,6 / 6,7 s nas consultas, 3,0 / 5,1 s nos agendamentos e 3,0 / 3,9 s nas mensagens, sem falhas. A diferença para a rodada anterior é da rede até o banco nos EUA.
+
+Pico na rodada de 17/12 (com Conversas paginada): mediana / pior de 4,9 / 5,9 s nas consultas, 2,6 / 4,9 s nos agendamentos e 3,0 / 3,7 s nas mensagens, sem falhas. Mesma leitura das rodadas anteriores: o tempo é da distância até o banco de teste nos EUA.

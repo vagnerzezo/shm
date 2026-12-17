@@ -15,7 +15,7 @@ import { USERS } from "../tests/fixtures";
 import { orm, updateDb } from "../app/_lib/db";
 import * as t from "../app/_lib/db-schema";
 import { addDays, nowInStudio } from "../app/_lib/availability";
-import { addMessage, getConversations, getCustomerUnreadCount, getMessages, markConversationRead } from "../app/_lib/chat";
+import { addMessage, getCustomerUnreadCount, listConversations, getMessages, markConversationRead } from "../app/_lib/chat";
 import { bookForCustomer, cancelForCustomer } from "../app/_lib/domain/bookings";
 import { authenticate } from "../app/_lib/domain/account";
 import { getBell, readPanelDb } from "../app/_lib/notifications";
@@ -148,8 +148,8 @@ async function run(days: number) {
     "Reservas do cliente": await measure(() => getReservations(someone)),
     "Agenda da semana": await measure(() => getAgenda(weekStart(today), addDays(weekStart(today), 6))),
     "Moldura do painel (sino)": await measure(async () => getBell(admin, await readPanelDb(admin))),
-    "Conversas (admin)": await measure(() => getConversations()),
-    "Conversas (barbeiro)": await measure(() => getConversations(scopeOf(heitorUser))),
+    "Conversas (admin)": await measure(() => listConversations({ all: true }, { tab: "conversas", q: "", limit: 30 })),
+    "Conversas (barbeiro)": await measure(() => listConversations(scopeOf(heitorUser), { tab: "conversas", q: "", limit: 30 })),
     "Abrir uma conversa": await measure(() => getMessages(someone)),
     "Ficha do cliente": await measure(() => getCustomer(someone)),
     "Clientes (lista)": await measure(() => listCustomers({ all: true }, { q: "", filter: "", sort: "nome", page: 1, pageSize: 25 })),

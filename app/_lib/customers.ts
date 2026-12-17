@@ -260,18 +260,25 @@ export async function getCustomer(id: string, scope?: Scope) {
  */
 export async function getScopedCustomerIds(scope?: Scope): Promise<Set<string> | null> {
   if (!scope || scope.all) return null;
+  const { services } = await getCatalog();
+  const rows = await orm.execute<{ id: string; email: string; role: string | null }>(sql`
+    select id, email, role from users where ${notStaffUsers()} and ${scopedCustomersSql(scope, services)}`);
+  return new Set(rows.rows.filter((u) => roleOf({ email: u.email, role: (u.role ?? undefined) as Role | undefined }) === "cliente").map((u) => u.id));
+}
+
+/**
+ * Condição sobre a tabela `users` (sem apelido): clientes da ficha do barbeiro,
+ * com reserva com ele (qualquer situação) ou cadastrados por ele.
+ */
+export function scopedCustomersSql(scope: { professionalId: string; userId: string }, services: Service[]): SQL {
   // "Reserva com ele": gravada com ele ou, sem profissional gravado, de um serviço dele.
   // Serviço que não existe mais não conta (como em `customersFrom`).
-  const { services } = catalogOf(await readParts({ services: true, professionals: true }));
   const list = (ids: string[]) => (ids.length ? sql.join(ids.map((id) => sql`${id}`), sql`, `) : sql`null`);
   const all = list(services.map((s) => s.id));
   const his = list(services.filter((s) => s.professionalId === scope.professionalId).map((s) => s.id));
-  const rows = await orm.execute<{ id: string; email: string; role: string | null }>(sql`
-    select id, email, role from users
-    where ${notStaffUsers()} and (users.created_by = ${scope.userId} or exists (
-      select 1 from reservations r where r.user_id = users.id and r.service_id in (${all})
-        and (r.professional_id = ${scope.professionalId} or (r.professional_id is null and r.service_id in (${his})))))`);
-  return new Set(rows.rows.filter((u) => roleOf({ email: u.email, role: (u.role ?? undefined) as Role | undefined }) === "cliente").map((u) => u.id));
+  return sql`(users.created_by = ${scope.userId} or exists (
+    select 1 from reservations r where r.user_id = users.id and r.service_id in (${all})
+      and (r.professional_id = ${scope.professionalId} or (r.professional_id is null and r.service_id in (${his})))))`;
 }
 
 /** Todos os clientes ativos, só com o que a busca de "Novo horário" precisa (sem histórico). */

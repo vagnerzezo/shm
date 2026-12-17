@@ -8,11 +8,10 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 ## Onde paramos (2026-12-17)
 
 **Próximos passos:**
-1. **Publicar a lista de Conversas paginada:** está na `homolog` (local, `39b31c6`), não foi para o GitHub nem para a `main`. Sem migração. Precisa do ok do dono para o push.
-2. Depois de publicar: abrir o Chat no painel e conferir a lista, o "Mostrar mais", a busca e abrir uma conversa; conferir também Clientes e Histórico (paginados em 16/12), que não deu para testar logado daqui.
-3. Depois de alguns dias sem problema: a migração `0013` (apaga as colunas antigas `professional`).
-4. Decisão do dono: Neon pago e Vercel Pro (ver "Decisão do dono" abaixo).
-5. Se quiser o tráfego abaixo de 1 GB/mês (hoje ~1,1 GB com 1 ano de dados): diminuir os horários livres (85 KB por consulta) ou o sino do painel (118 KB por tela). Detalhes em `RELATORIO_CAPACIDADE.md`, seção 9.
+1. Conferir logado no painel a lista de Conversas paginada (já publicada na `main`, `83b3e1f`): a lista, o "Mostrar mais", a busca e abrir uma conversa; conferir também Clientes e Histórico (paginados em 16/12), que não deu para testar logado daqui.
+2. Depois de alguns dias sem problema: a migração `0013` (apaga as colunas antigas `professional`).
+3. Decisão do dono: Neon pago e Vercel Pro (ver "Decisão do dono" abaixo).
+4. Se quiser o tráfego abaixo de 1 GB/mês (hoje ~1,1 GB com 1 ano de dados): diminuir os horários livres (85 KB por consulta) ou o sino do painel (118 KB por tela). Detalhes em `RELATORIO_CAPACIDADE.md`, seção 9.
 
 **Teste que depende da hora:** `tests/notifications.test.ts` ("aviso que muda de horário volta a ser novo") cria uma reserva de hoje às 00:30 e espera que já tenha passado; falha se a suíte rodar entre 00:00 e 00:30. Também: rodar a suíte com o Mac em repouso derruba as conexões com o banco de teste (`ECONNRESET`); usar `caffeinate -i pnpm test`.
 
@@ -32,7 +31,7 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 
 **Clientes e Histórico paginados no banco (16/12, branch `perf/paginacao-admin`, junta na `homolog`):** o banco filtra, ordena, conta e devolve só as 25 linhas da página: 2,3 MB → ~20 KB com 1 ano (`listCustomers` em `customers.ts`, `queryHistory` em `history.ts`, SQL comum em `list-sql.ts`). Testes: 324/324. Publicado na `main` em 16/12 (`5720d64`).
 
-**Lista de Conversas paginada no banco (17/12, branch `perf/paginacao-conversas`, junta na `homolog`; ainda não publicada):** `listConversations` e `getChatCustomer` em `chat.ts`; o filtro de clientes do barbeiro virou `scopedCustomersSql` em `customers.ts`. A lista mostra 30 clientes, "Mostrar mais" soma 30 (até 600), a busca roda no servidor (`?q=`, 0,3 s depois da última tecla) e a conversa aberta carrega mesmo fora da página. O Início do admin pega só as 3 conversas recentes. Com 1 ano: 260 KB → 10 KB por recarga (a tela recarrega a cada 5 s). Tráfego estimado: 1,4 → 1,1 GB/mês. Testes: 326/326 (6 deles repetidos de manhã: à noite o Mac entrou em repouso e derrubou as conexões com o banco de teste).
+**Lista de Conversas paginada no banco (17/12, branch `perf/paginacao-conversas`, junta na `homolog` e publicada na `main`, `83b3e1f`):** `listConversations` e `getChatCustomer` em `chat.ts`; o filtro de clientes do barbeiro virou `scopedCustomersSql` em `customers.ts`. A lista mostra 30 clientes, "Mostrar mais" soma 30 (até 600), a busca roda no servidor (`?q=`, 0,3 s depois da última tecla) e a conversa aberta carrega mesmo fora da página. O Início do admin pega só as 3 conversas recentes. Com 1 ano: 260 KB → 10 KB por recarga (a tela recarrega a cada 5 s). Tráfego estimado: 1,4 → 1,1 GB/mês. Testes: 326/326 (6 deles repetidos de manhã: à noite o Mac entrou em repouso e derrubou as conexões com o banco de teste).
 
 **Ficou de fora:** Exclusão de conta e as ações de equipe, catálogo, configurações e marketing continuam com `updateDb`.
 

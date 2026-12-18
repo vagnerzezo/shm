@@ -109,8 +109,8 @@ Achados da mesma análise que não dependem do plano:
 **Falta com o dono** (lista completa em 2026-12-10; do lado do código não há nada pendente):
 
 *No painel da Vercel e no app*
-1. Vercel → Schedules: o `lembretes` apareceu e está ativo.
-2. Ligar o lembrete em Configurações → Lembrete ao cliente (vem desligado) e escolher a antecedência.
+1. ~~Vercel → Schedules: o `lembretes` apareceu e está ativo.~~ **Conferido em 2026-12-17:** ativo (`*/15 6-22 * * *`, America/Sao_Paulo); as 20 execuções mais recentes (18:01 a 22:46) com sucesso.
+2. ~~Ligar o lembrete em Configurações → Lembrete ao cliente~~ **Ligado em 2026-12-17**, 1 hora antes.
 
 *No celular de verdade (Android e iPhone com o app instalado)*
 

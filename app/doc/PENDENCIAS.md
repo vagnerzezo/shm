@@ -33,6 +33,8 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 
 **Configurações sem "E-mails do sistema" (18/12, publicado na `main` em `d78c160`):** a seção era só um atalho para Marketing → Templates, onde os e-mails do sistema ficam. `?secao=emails` agora abre Agenda. Conferido no `dev`.
 
+**Acesso do profissional (18/12 à noite, branch `fix/acesso-profissional`, na `homolog`, ainda não na `main`):** na produção, o acesso criado para o Heitor novo virou **admin** (um toque em "Admin" na tela Equipe grava na hora) e o cartão de Profissionais só reconhecia conta de barbeiro, então mostrava "sem acesso ao app". Agora o cartão lista toda conta da equipe ligada ao profissional (menos a do admin logado), com o papel, e tem "Trocar e-mail" e "Nova senha" (`setStaffEmail` e `setBarberPassword` com `managedAccess` em `domain/barber.ts`). "Remover acesso" continua só para barbeiro. Conferido no navegador com o banco de teste; 3 testes novos em `tests/barber.test.ts`; 94 testes de acesso ok.
+
 **Ainda valem:**
 1. Decisão do dono: Neon pago e Vercel Pro (ver "Decisão do dono" abaixo).
 2. Por último: domínio próprio (1.5).

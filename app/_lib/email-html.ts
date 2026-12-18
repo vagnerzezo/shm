@@ -109,9 +109,13 @@ export function contentToHtml(body: string) {
 
 const VARIABLE_RE = /\{\{\s*([a-z_]+)\s*\}\}/g;
 
-/** Como `renderTemplate`, mas escapa os valores (o conteúdo é HTML). */
+/**
+ * Como `renderTemplate`, mas escapa os valores (o conteúdo é HTML). Passa de novo
+ * pelo `sanitizeHtml` depois da troca: um `href="{{nome}}"` aceito no template não
+ * pode virar `javascript:` com o nome que o cliente escolheu.
+ */
 export function renderHtmlTemplate(html: string, values: Record<string, string>) {
-  return html.replace(VARIABLE_RE, (match, key: string) => (key in values ? escapeHtml(values[key]) : match));
+  return sanitizeHtml(html.replace(VARIABLE_RE, (match, key: string) => (key in values ? escapeHtml(values[key]) : match)));
 }
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };

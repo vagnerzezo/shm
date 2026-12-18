@@ -12,6 +12,7 @@ import {
   resetPasswordWithToken,
   updateOwnProfile,
 } from "../app/_lib/domain/account";
+import { startPasswordReset } from "../app/_lib/password-reset";
 import { createSessionToken, findSessionUser } from "../app/_lib/sessions";
 import { resetTestDb } from "../scripts/test-reset";
 import { PASSWORD, rejectsWith, USERS } from "./fixtures";
@@ -209,5 +210,26 @@ describe("limite de cadastros", () => {
       await assert.rejects(registerCustomer({ ...dados(0), phone: "123" }, "senha-boa-1", ip), rejectsWith("validation", "phone"));
     }
     await registerCustomer(dados(300), "senha-boa-1", ip);
+  });
+});
+
+describe("redefinição de senha sem e-mail configurado", () => {
+  before(resetTestDb);
+
+  test("na produção o link não vai para o log", async () => {
+    const before = process.env.NODE_ENV;
+    const logged: string[] = [];
+    const keep = { error: console.error, info: console.info, log: console.log, warn: console.warn };
+    const capture = (...args: unknown[]) => void logged.push(args.map(String).join(" "));
+    Object.assign(process.env, { NODE_ENV: "production" });
+    Object.assign(console, { error: capture, info: capture, log: capture, warn: capture });
+    try {
+      await startPasswordReset(USERS.cliente.email);
+    } finally {
+      Object.assign(console, keep);
+      Object.assign(process.env, { NODE_ENV: before });
+    }
+    assert.ok(logged.some((l) => l.includes("[redefinir-senha]")), "avisa que o e-mail não está configurado");
+    assert.ok(!logged.some((l) => l.includes("token=") || l.includes(USERS.cliente.email)), "sem link nem e-mail no log");
   });
 });

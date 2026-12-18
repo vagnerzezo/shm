@@ -19,7 +19,7 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 | Higiene local | `chore/higiene-local` | `.playwright-cli/` no `.gitignore`; `chmod 600` em `.env*` e em `.data/*`, `chmod 700` em `.data/` | — |
 
 **Falta:**
-1. Suíte completa na `homolog` com tudo junto (rodando no fim da sessão de 18/12; conferir o resultado em `caffeinate -i pnpm test`).
+1. ~~Suíte completa na `homolog` com tudo junto~~ **334/334 em 18/12** (8 testes novos; ~26 min).
 2. Conferir no navegador logado como **barbeiro**: `/admin/marketing` volta para `/barbeiro`; em "Nova reserva", data passada para cliente que não é dele mostra o erro. A senha do barbeiro em `.data/contas-teste.txt` não vale mais no `dev` (regerar com `scripts/criar-contas-teste.ts` ou trocar pela tela).
 3. Com o ok do dono: `homolog` na `main` (publica na produção). Sem migração.
 4. Decidir sobre `.data/`: apagar `contas-teste-producao.txt` (contas já apagadas da produção em 17/12), `env.local.antes-branch-dev` e `backup-producao-2026-11-27-contas-teste.json`? Por ora só ficaram com `chmod 600`. As credenciais de produção do `.env` ficaram (o `.env` é usado para as migrações).

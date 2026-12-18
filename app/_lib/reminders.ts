@@ -105,7 +105,7 @@ export async function runReminders(
         payload: {
           title: "Lembrete do seu horário",
           body: reminderText(service?.name ?? "Seu horário", professional, r, now),
-          url: "/reservas",
+          url: `/reservas/${r.id}`,
           tag: `lembrete-${r.id}`,
         },
       };

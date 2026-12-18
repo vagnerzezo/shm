@@ -8,7 +8,7 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 ## Onde paramos (2026-12-17)
 
 **Próximos passos:**
-1. **Publicar a leva de 17/12 à noite** (`homolog` em `f67eec2`, ainda não na `main`): horários livres mais leves (branch `perf/horarios-livres`) e o arquivo da migração `0013` (já rodada nos bancos). Precisa do ok do dono para o push.
+1. ~~Publicar a leva de 17/12 à noite~~ **Publicada em 2026-12-17** (`main` em `3a3b617`; deploy de produção Ready, `/`, `/agendamento` e `/login` com 200).
 2. Decisão do dono: Neon pago e Vercel Pro (ver "Decisão do dono" abaixo).
 3. Por último: domínio próprio (1.5).
 

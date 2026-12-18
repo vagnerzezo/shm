@@ -43,9 +43,13 @@ export async function startPasswordReset(email: string) {
 
   const link = `${appUrl()}/redefinir-senha?token=${token}`;
   if (!emailProviderReady()) {
-    // Sem Resend configurado, o link só aparece no terminal do servidor (útil no desenvolvimento).
-    const log = process.env.NODE_ENV === "production" ? console.error : console.info;
-    log(`[redefinir-senha] E-mail não configurado. Link para ${user.email}: ${link}`);
+    // Sem Resend configurado: no desenvolvimento o link aparece no terminal. Na
+    // produção, não: o log da Vercel guardaria um link que troca a senha de alguém.
+    if (process.env.NODE_ENV === "production") {
+      console.error("[redefinir-senha] E-mail não configurado: o link de redefinição não foi enviado.");
+    } else {
+      console.info(`[redefinir-senha] E-mail não configurado. Link para ${user.email}: ${link}`);
+    }
     return;
   }
 

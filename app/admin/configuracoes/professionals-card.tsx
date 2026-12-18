@@ -1,5 +1,7 @@
 "use client";
 
+import { KeyRound, Mail, Pencil, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { ConfirmButton } from "@/app/_components/confirm-button";
 import { toast } from "@/app/_components/toaster";
@@ -15,6 +17,7 @@ import {
   type CatalogFormState,
 } from "@/app/_lib/catalog-actions";
 import type { ProfessionalColor } from "@/app/_lib/db";
+import { initials } from "@/app/_lib/chat-format";
 import { PROFESSIONAL_COLORS, PROFESSIONAL_DOT } from "@/app/_lib/services";
 import { cn } from "@/lib/utils";
 
@@ -93,7 +96,7 @@ function ProfessionalForm({ professional, onDone }: { professional?: Row; onDone
         <p className="text-xs text-[#5c5c5a]">Mudar o nome atualiza os serviços e os períodos fechados deste profissional.</p>
       )}
       {professional && professional.access.length > 0 && (
-        <p className="text-xs text-[#6b6b69]">E-mail e senha do acesso: no cartão, em “Trocar e-mail” e “Nova senha”.</p>
+        <p className="text-xs text-[#6b6b69]">E-mail e senha ficam no cartão, em “Acesso ao app”.</p>
       )}
       <FormError message={state.error} />
       <div className="flex gap-2">
@@ -104,7 +107,33 @@ function ProfessionalForm({ professional, onDone }: { professional?: Row; onDone
           Cancelar
         </button>
       </div>
+      {professional && <RemoveZone p={professional} />}
     </form>
+  );
+}
+
+/** Rodapé do "Editar": remover o profissional, ou o que falta para poder. */
+function RemoveZone({ p }: { p: Row }) {
+  const blocked = blockReason(p);
+  return (
+    <div className="mt-1 border-t border-[#f0efee] pt-3 text-xs text-[#6b6b69]">
+      {blocked ? (
+        <p>{blocked}</p>
+      ) : (
+        <ConfirmButton
+          action={deleteProfessional}
+          fields={{ id: p.id }}
+          title={`Remover ${p.name}?`}
+          description="Ele não tem serviços. Some da lista de profissionais e do filtro do histórico."
+          confirmLabel="Remover"
+          successMessage="Profissional removido."
+          className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#b91c1c] underline-offset-4 hover:underline"
+        >
+          <Trash2 aria-hidden="true" className="size-3.5" />
+          Remover {p.name}
+        </ConfirmButton>
+      )}
+    </div>
   );
 }
 
@@ -248,13 +277,14 @@ function EmailForm({ access, professional, onDone }: { access: Access; professio
 
 /** Por que ainda não dá para remover (ou `null` se dá). */
 function blockReason(p: Row) {
-  if (p.services > 0) return "Para remover: mova ou exclua os serviços dele antes.";
-  if (p.upcoming > 0) return "Para remover: remarque ou cancele os horários dele antes.";
-  if (p.access.length > 0 || p.isMe) return "Para remover: tire o acesso ligado a ele antes.";
+  if (p.services > 0) return "Para remover este profissional, mova ou exclua os serviços dele antes.";
+  if (p.upcoming > 0) return "Para remover este profissional, remarque ou cancele os horários dele antes.";
+  if (p.access.length > 0) return "Para remover este profissional, tire o acesso ao app dele antes.";
+  if (p.isMe) return "Para remover este profissional, desligue o “Sou eu” antes.";
   return null;
 }
 
-const smallButton = "inline-flex h-9 items-center rounded-[10px] border bg-white px-3 text-[13px] font-semibold transition";
+const smallButton = "inline-flex h-9 items-center gap-1.5 rounded-[10px] border bg-white px-3 text-[13px] font-semibold transition";
 
 function ProfessionalItem({
   p,
@@ -273,61 +303,86 @@ function ProfessionalItem({
   passwordFor: string | null;
   setPasswordFor: (id: string | null) => void;
 }) {
-  const blocked = blockReason(p);
   return (
     <article className={cn(card, "overflow-hidden lg:rounded-[20px]")}>
-      <div className="flex items-center gap-3 py-3.5 pr-3 pl-4">
-        <span aria-hidden="true" className={cn("size-3 shrink-0 rounded-full", p.dot)} />
+      <header className="flex items-center gap-3 p-4">
+        <span
+          aria-hidden="true"
+          className={cn("grid size-11 shrink-0 place-items-center rounded-full text-[15px] font-bold text-white", p.dot)}
+        >
+          {initials(p.name)}
+        </span>
         <span className="min-w-0 flex-1">
-          <h3 className="truncate text-[17px] font-bold">{p.name}</h3>
-          <span className="block text-[13px] text-[#5c5c5a]">
+          <h3 className="truncate text-[17px] leading-tight font-bold">{p.name}</h3>
+          <span className="mt-0.5 block text-[13px] text-[#5c5c5a]">
             {p.services} {p.services === 1 ? "serviço" : "serviços"}
-            {p.access.length === 0 && " · sem acesso ao app"}
+            {p.upcoming > 0 && ` · ${p.upcoming} ${p.upcoming === 1 ? "horário marcado" : "horários marcados"}`}
           </span>
         </span>
-        <button type="button" onClick={onEdit} className={cn(secondaryButton, "h-10 rounded-xl px-3.5")}>
+        <button type="button" onClick={onEdit} className={cn(smallButton, "border-[#e7e5e4] px-3.5 hover:border-[#121212]")}>
+          <Pencil aria-hidden="true" className="size-3.5" />
           Editar
         </button>
-      </div>
+      </header>
 
-      {p.access.length > 0 && (
-        <>
-          <p className="px-4 pb-1.5 text-xs font-semibold text-[#5c5c5a]">Acessos ao app</p>
-          <ul className="mx-3 rounded-[14px] bg-[#f5f5f4]">
+      <section aria-label={`Acesso de ${p.name} ao app`} className="border-t border-[#f0efee] px-4 py-3.5">
+        <p className="mb-2 text-xs font-semibold tracking-wide text-[#6b6b69] uppercase">Acesso ao app</p>
+        {p.access.length > 0 ? (
+          <ul className="flex flex-col gap-2">
             {p.access.map((a) => (
-              <li key={a.id} className="border-b border-[#e7e5e4] px-3 py-2.5 last:border-b-0">
-                <p className="flex flex-wrap items-center gap-x-2 text-sm font-semibold [overflow-wrap:anywhere]">
-                  {a.email}
-                  <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-[#5c5c5a]">
-                    {a.role === "admin" ? "Admin" : "Barbeiro"}
+              <li key={a.id} className="rounded-[14px] bg-[#f5f5f4] p-3">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-[#44403c]">
+                      <Mail aria-hidden="true" className="size-4" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold">{a.email}</span>
+                      <span className="block text-xs text-[#5c5c5a]">
+                        {a.role === "admin" ? "Admin · vê todo o estúdio" : "Barbeiro · vê a própria agenda"}
+                      </span>
+                    </span>
                   </span>
-                </p>
-                {passwordFor === `senha:${a.id}` ? (
-                  <div className="mt-2">
+                  {passwordFor !== `senha:${a.id}` && passwordFor !== `email:${a.id}` && (
+                    <span className="flex shrink-0 flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setPasswordFor(`email:${a.id}`)}
+                        className={cn(smallButton, "border-[#d6d3d1] hover:border-[#121212]")}
+                      >
+                        Trocar e-mail
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPasswordFor(`senha:${a.id}`)}
+                        className={cn(smallButton, "border-[#d6d3d1] hover:border-[#121212]")}
+                      >
+                        <KeyRound aria-hidden="true" className="size-3.5" />
+                        Nova senha
+                      </button>
+                    </span>
+                  )}
+                </div>
+                {passwordFor === `senha:${a.id}` && (
+                  <div className="mt-3">
                     <PasswordForm access={a} professional={p.name} onDone={() => setPasswordFor(null)} />
                   </div>
-                ) : passwordFor === `email:${a.id}` ? (
-                  <div className="mt-2">
+                )}
+                {passwordFor === `email:${a.id}` && (
+                  <div className="mt-3">
                     <EmailForm access={a} professional={p.name} onDone={() => setPasswordFor(null)} />
                   </div>
-                ) : (
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setPasswordFor(`email:${a.id}`)}
-                      className={cn(smallButton, "border-[#d6d3d1] hover:border-[#121212]")}
-                    >
-                      Trocar e-mail
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPasswordFor(`senha:${a.id}`)}
-                      className={cn(smallButton, "border-[#d6d3d1] hover:border-[#121212]")}
-                    >
-                      Nova senha
-                    </button>
+                )}
+                {!passwordFor?.endsWith(a.id) && (
+                  <div className="mt-2.5 border-t border-[#e7e5e4] pt-2.5 text-xs text-[#6b6b69]">
                     {a.role === "admin" ? (
-                      <span className="text-xs text-[#6b6b69]">Para remover este acesso, passe para Barbeiro em Equipe e permissões.</span>
+                      <>
+                        Para tirar este acesso, mude para Barbeiro em{" "}
+                        <Link href="/admin/configuracoes?secao=equipe" className="font-semibold text-[#121212] underline underline-offset-2">
+                          Equipe e permissões
+                        </Link>
+                        .
+                      </>
                     ) : (
                       <ConfirmButton
                         action={removeBarberAccessAction}
@@ -336,7 +391,7 @@ function ProfessionalItem({
                         description={`A conta ${a.email} é apagada e sai do site e do app na hora. O profissional e a agenda dele continuam.`}
                         confirmLabel="Remover acesso"
                         successMessage="Acesso removido."
-                        className={cn(smallButton, "border-[#fecaca] text-[#b91c1c] hover:bg-red-50")}
+                        className="font-semibold text-[#b91c1c] underline-offset-2 hover:underline"
                       >
                         Remover acesso
                       </ConfirmButton>
@@ -346,29 +401,26 @@ function ProfessionalItem({
               </li>
             ))}
           </ul>
-        </>
-      )}
+        ) : accessOpen ? (
+          <AccessForm professional={p} onDone={() => setAccessOpen(false)} />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAccessOpen(true)}
+            className="flex w-full items-center gap-3 rounded-[14px] border border-dashed border-[#a8a29e] bg-[#fafaf9] p-3 text-left transition hover:border-[#121212]"
+          >
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-[#44403c]">
+              <Plus aria-hidden="true" className="size-4" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold">Criar acesso para {p.name}</span>
+              <span className="block text-xs text-[#5c5c5a]">E-mail e senha para entrar e ver a própria agenda.</span>
+            </span>
+          </button>
+        )}
+      </section>
 
-      {p.access.length === 0 && (
-        <div className="px-3 pb-3.5">
-          {accessOpen ? (
-            <AccessForm professional={p} onDone={() => setAccessOpen(false)} />
-          ) : (
-            <button
-              type="button"
-              onClick={() => setAccessOpen(true)}
-              className="h-11 w-full rounded-xl border border-dashed border-[#a8a29e] bg-[#fafaf9] text-sm font-semibold transition hover:border-[#121212]"
-            >
-              + Criar acesso para {p.name}
-            </button>
-          )}
-        </div>
-      )}
-
-      <form
-        action={linkOwnAccountAction}
-        className={cn("flex items-center gap-3 border-t border-[#f0efee] px-4 py-3.5", p.access.length > 0 && "mt-1.5")}
-      >
+      <form action={linkOwnAccountAction} className="flex items-center gap-3 border-t border-[#f0efee] px-4 py-3.5">
         <input type="hidden" name="profissional" value={p.isMe ? "" : p.id} />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold">Sou eu</span>
@@ -390,24 +442,6 @@ function ProfessionalItem({
           <span aria-hidden="true" className={cn(switchKnob, p.isMe && "translate-x-5")} />
         </button>
       </form>
-
-      <div className="px-4 pb-3.5">
-        {blocked ? (
-          <p className="text-xs text-[#6b6b69]">{blocked}</p>
-        ) : (
-          <ConfirmButton
-            action={deleteProfessional}
-            fields={{ id: p.id }}
-            title={`Remover ${p.name}?`}
-            description="Ele não tem serviços. Some da lista de profissionais e do filtro do histórico."
-            confirmLabel="Remover"
-            successMessage="Profissional removido."
-            className="text-[13px] font-semibold text-[#b91c1c] underline-offset-4 hover:underline"
-          >
-            Remover {p.name}
-          </ConfirmButton>
-        )}
-      </div>
     </article>
   );
 }

@@ -7,7 +7,7 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 
 ## Onde paramos (2026-12-18)
 
-**Ajustes da auditoria de segurança feitos e juntos na `homolog` (18/12, à tarde). Nada foi para a `main`/produção ainda.** Relatório em `docs/security-audit/relatorio-auditoria-seguranca.pdf`, issues em `docs/security-audit/issues-github.md` (pasta ainda não commitada).
+**Ajustes da auditoria de segurança feitos e publicados em 18/12/2026** (`main` em `e4e45b0`, com o ok do dono; deploy de produção Ready; `/`, `/agendamento` e `/login` com 200; GET anônimo em `/admin/marketing/historico` na produção só redireciona para `/login`). Foi junto o "lembrete abre a reserva" da madrugada de 18/12, que estava só na `homolog`. Relatório em `docs/security-audit/relatorio-auditoria-seguranca.pdf`, issues em `docs/security-audit/issues-github.md` (pasta ainda não commitada).
 
 | Achado | Branch | O que mudou | Conferido |
 |---|---|---|---|
@@ -21,7 +21,7 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 **Falta:**
 1. ~~Suíte completa na `homolog` com tudo junto~~ **334/334 em 18/12** (8 testes novos; ~26 min).
 2. Conferir no navegador logado como **barbeiro**: `/admin/marketing` volta para `/barbeiro`; em "Nova reserva", data passada para cliente que não é dele mostra o erro. A senha do barbeiro em `.data/contas-teste.txt` não vale mais no `dev` (regerar com `scripts/criar-contas-teste.ts` ou trocar pela tela).
-3. Com o ok do dono: `homolog` na `main` (publica na produção). Sem migração.
+3. ~~Com o ok do dono: `homolog` na `main`~~ **Publicado em 18/12** (sem migração).
 4. Decidir sobre `.data/`: apagar `contas-teste-producao.txt` (contas já apagadas da produção em 17/12), `env.local.antes-branch-dev` e `backup-producao-2026-11-27-contas-teste.json`? Por ora só ficaram com `chmod 600`. As credenciais de produção do `.env` ficaram (o `.env` é usado para as migrações).
 5. Decidir se as issues vão para o GitHub e então commitar `docs/security-audit/` (sem `.venv/` e `_build/`). O `pnpm run lint` acusa erros dentro de `docs/security-audit/.venv` (não é código do app): ignorar a pasta no eslint ou apagar o `.venv` antes.
 

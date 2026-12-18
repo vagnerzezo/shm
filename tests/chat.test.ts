@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import { canOpen, type Scope } from "../app/_lib/access";
 import { addDays, nowInStudio } from "../app/_lib/availability";
-import { addMessage, authorNameOf, getConversations } from "../app/_lib/chat";
+import { addMessage, authorNameOf, getChatCustomer, getConversations, listConversations } from "../app/_lib/chat";
+import { getCustomer } from "../app/_lib/customers";
 import { toCustomer } from "../app/_lib/roles";
 import { readDb, updateDb } from "../app/_lib/db";
-import { rescheduleForCustomer } from "../app/_lib/domain/bookings";
+import { bookByAdmin, bookForCustomer, cancelForCustomer, rescheduleForCustomer } from "../app/_lib/domain/bookings";
+import { markCancelled } from "../app/_lib/reservations";
 import { setPushSender, waitForPush } from "../app/_lib/push/dispatch";
 import { savePushSubscription } from "../app/_lib/push/subscriptions";
 import { createSessionToken } from "../app/_lib/sessions";
@@ -134,5 +136,35 @@ describe("aviso do chat no celular", () => {
     await waitForPush();
     assert.ok(sent.length > 0);
     assert.ok(sent.every((s) => s.title === "Remarcação"));
+  });
+});
+
+describe("chat do barbeiro não cresce por reserva do painel", () => {
+  beforeEach(resetTestDb);
+  const heitor: Scope = { all: false, professionalId: "heitor", userId: USERS.heitor.id };
+  const DAY = addDays(nowInStudio().date, 5);
+  // O que o chat do barbeiro usa: a lista (`listConversations`), a conversa aberta
+  // (`getChatCustomer`) e a trava do envio e do "marcar lida" (`getCustomer` em `sendMessage`).
+  const reach = async (id: string) => ({
+    lista: (await listConversations(heitor, { tab: "todos", q: "", limit: 600 })).conversations.some((c) => c.customer.id === id),
+    conversa: (await getChatCustomer(heitor, id)) !== null,
+    envio: (await getCustomer(id, heitor)) !== null,
+  });
+  const none = { lista: false, conversa: false, envio: false };
+  const all = { lista: true, conversa: true, envio: true };
+
+  test("marcar e cancelar pelo painel não abre a conversa com o cliente", async () => {
+    await addMessage(USERS.cliente2.id, "cliente", "oi");
+    assert.deepEqual(await reach(USERS.cliente2.id), none);
+    const id = await bookByAdmin({ customerId: USERS.cliente2.id, serviceId: "corte-heitor", date: DAY, time: "10:00" }, heitor, USERS.heitor.id);
+    assert.deepEqual(await reach(USERS.cliente2.id), all);
+    assert.ok(await markCancelled(id, "admin", {}, heitor));
+    assert.deepEqual(await reach(USERS.cliente2.id), none);
+  });
+
+  test("cliente que marcou com ele e cancelou continua no chat", async () => {
+    const [id] = await bookForCustomer(USERS.cliente2.id, [{ serviceId: "corte-heitor", date: DAY, time: "10:00" }]);
+    await cancelForCustomer(USERS.cliente2.id, id);
+    assert.deepEqual(await reach(USERS.cliente2.id), all);
   });
 });

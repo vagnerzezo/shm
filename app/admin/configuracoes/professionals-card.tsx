@@ -11,6 +11,7 @@ import {
   removeBarberAccessAction,
   saveProfessional,
   setBarberPasswordAction,
+  setStaffEmailAction,
   type CatalogFormState,
 } from "@/app/_lib/catalog-actions";
 import type { ProfessionalColor } from "@/app/_lib/db";
@@ -25,13 +26,13 @@ type Row = {
   dot: string;
   services: number;
   upcoming: number;
-  /** Contas de barbeiro ligadas a ele. */
-  access: { id: string; email: string }[];
+  /** Contas da equipe ligadas a ele (barbeiro ou outro admin), menos a de quem está logado. */
+  access: Access[];
   /** A conta do admin logado está ligada a ele. */
   isMe: boolean;
-  /** Outros admins que marcaram "Sou eu" para ele. */
-  otherAdmins: number;
 };
+
+type Access = { id: string; email: string; role: "admin" | "barbeiro" };
 
 const swatch = PROFESSIONAL_DOT;
 /** Estado de "adicionar profissional" (os códigos só têm letras minúsculas, números e hífens). */
@@ -90,6 +91,9 @@ function ProfessionalForm({ professional, onDone }: { professional?: Row; onDone
       </div>
       {professional && professional.services > 0 && (
         <p className="text-xs text-[#5c5c5a]">Mudar o nome atualiza os serviços e os períodos fechados deste profissional.</p>
+      )}
+      {professional && professional.access.length > 0 && (
+        <p className="text-xs text-[#6b6b69]">E-mail e senha do acesso: no cartão, em “Trocar e-mail” e “Nova senha”.</p>
       )}
       <FormError message={state.error} />
       <div className="flex gap-2">
@@ -158,7 +162,7 @@ function AccessForm({ professional, onDone }: { professional: { id: string; name
 }
 
 /** Nova senha provisória para o acesso do barbeiro; as sessões abertas dele são encerradas. */
-function PasswordForm({ access, professional, onDone }: { access: { id: string; email: string }; professional: string; onDone: () => void }) {
+function PasswordForm({ access, professional, onDone }: { access: Access; professional: string; onDone: () => void }) {
   const [state, action, pending] = useActionState(async (prev: CatalogFormState, formData: FormData) => {
     const result = await setBarberPasswordAction(prev, formData);
     if (result.saved) {
@@ -201,12 +205,52 @@ function PasswordForm({ access, professional, onDone }: { access: { id: string; 
   );
 }
 
+/** Novo e-mail de login para o acesso. A senha continua a mesma. */
+function EmailForm({ access, professional, onDone }: { access: Access; professional: string; onDone: () => void }) {
+  const [state, action, pending] = useActionState(async (prev: CatalogFormState, formData: FormData) => {
+    const result = await setStaffEmailAction(prev, formData);
+    if (result.saved) {
+      toast(`E-mail de ${professional} atualizado.`);
+      onDone();
+    }
+    return result;
+  }, { error: null });
+
+  return (
+    <form action={action} className="flex w-full flex-col gap-3 rounded-[14px] border border-[#e7e5e4] bg-white p-4">
+      <input type="hidden" name="id" value={access.id} />
+      <p className="text-sm text-[#5c5c5a]">A pessoa passa a entrar com o novo e-mail. A senha continua a mesma.</p>
+      <label className="sm:max-w-sm">
+        <span className={labelClass}>Novo e-mail</span>
+        <input
+          name="email"
+          type="email"
+          required
+          maxLength={120}
+          autoComplete="off"
+          autoFocus
+          defaultValue={access.email}
+          className={cn(fieldClass, "mt-1.5")}
+        />
+      </label>
+      <FormError message={state.error} />
+      <div className="flex gap-2">
+        <button type="submit" disabled={pending} className={cn(primaryButton, "h-10")}>
+          {pending ? "Salvando..." : "Salvar e-mail"}
+        </button>
+        <button type="button" onClick={onDone} className={cn(secondaryButton, "h-10")}>
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}
+
 /** Por que ainda não dá para remover (ou `null` se dá). */
 function blockReason(p: Row) {
   if (p.services > 0) return "Para remover: mova ou exclua os serviços dele antes.";
   if (p.upcoming > 0) return "Para remover: remarque ou cancele os horários dele antes.";
   if (p.access.length > 0 || p.isMe) return "Para remover: tire o acesso ligado a ele antes.";
-  if (p.otherAdmins > 0) return "Para remover: o outro admin que marcou “Sou eu” precisa desfazer antes.";
   return null;
 }
 
@@ -252,31 +296,51 @@ function ProfessionalItem({
           <ul className="mx-3 rounded-[14px] bg-[#f5f5f4]">
             {p.access.map((a) => (
               <li key={a.id} className="border-b border-[#e7e5e4] px-3 py-2.5 last:border-b-0">
-                <p className="text-sm font-semibold [overflow-wrap:anywhere]">{a.email}</p>
-                {passwordFor === a.id ? (
+                <p className="flex flex-wrap items-center gap-x-2 text-sm font-semibold [overflow-wrap:anywhere]">
+                  {a.email}
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-[#5c5c5a]">
+                    {a.role === "admin" ? "Admin" : "Barbeiro"}
+                  </span>
+                </p>
+                {passwordFor === `senha:${a.id}` ? (
                   <div className="mt-2">
                     <PasswordForm access={a} professional={p.name} onDone={() => setPasswordFor(null)} />
                   </div>
+                ) : passwordFor === `email:${a.id}` ? (
+                  <div className="mt-2">
+                    <EmailForm access={a} professional={p.name} onDone={() => setPasswordFor(null)} />
+                  </div>
                 ) : (
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setPasswordFor(a.id)}
+                      onClick={() => setPasswordFor(`email:${a.id}`)}
+                      className={cn(smallButton, "border-[#d6d3d1] hover:border-[#121212]")}
+                    >
+                      Trocar e-mail
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPasswordFor(`senha:${a.id}`)}
                       className={cn(smallButton, "border-[#d6d3d1] hover:border-[#121212]")}
                     >
                       Nova senha
                     </button>
-                    <ConfirmButton
-                      action={removeBarberAccessAction}
-                      fields={{ id: a.id }}
-                      title={`Remover o acesso de ${p.name}?`}
-                      description={`A conta ${a.email} é apagada e sai do site e do app na hora. O profissional e a agenda dele continuam.`}
-                      confirmLabel="Remover acesso"
-                      successMessage="Acesso removido."
-                      className={cn(smallButton, "border-[#fecaca] text-[#b91c1c] hover:bg-red-50")}
-                    >
-                      Remover acesso
-                    </ConfirmButton>
+                    {a.role === "admin" ? (
+                      <span className="text-xs text-[#6b6b69]">Para remover este acesso, passe para Barbeiro em Equipe e permissões.</span>
+                    ) : (
+                      <ConfirmButton
+                        action={removeBarberAccessAction}
+                        fields={{ id: a.id }}
+                        title={`Remover o acesso de ${p.name}?`}
+                        description={`A conta ${a.email} é apagada e sai do site e do app na hora. O profissional e a agenda dele continuam.`}
+                        confirmLabel="Remover acesso"
+                        successMessage="Acesso removido."
+                        className={cn(smallButton, "border-[#fecaca] text-[#b91c1c] hover:bg-red-50")}
+                      >
+                        Remover acesso
+                      </ConfirmButton>
+                    )}
                   </div>
                 )}
               </li>

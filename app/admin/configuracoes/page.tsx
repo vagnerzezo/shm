@@ -9,7 +9,7 @@ import { getAgenda, isPast, type AgendaReservation } from "@/app/_lib/reservatio
 import { getAvailabilityRules } from "@/app/_lib/schedule";
 import { ConfirmButton } from "@/app/_components/confirm-button";
 import { settingsSection } from "@/app/_components/staff/nav";
-import { card as cardBase, dangerLink, linkButton, PageTitle, secondaryButton } from "@/app/_components/ui";
+import { card as cardBase, dangerLink, linkButton, PageTitle } from "@/app/_components/ui";
 import { getCatalog } from "@/app/_lib/catalog";
 import { colorDot } from "@/app/_lib/agenda";
 import { col, readParts } from "@/app/_lib/db";
@@ -170,18 +170,6 @@ export default async function ConfiguracoesPage(props: PageProps<"/admin/configu
                 Vai no celular para quem ativou os avisos e por e-mail para os outros. Pode chegar até 30 minutos antes do escolhido; quem marca já dentro desse prazo não recebe.
               </p>
               <ReminderForm settings={reminderSettingsOf(await readParts({}, ["reminder"]))} />
-            </section>
-          )}
-          {section === "emails" && (
-            <section className={card}>
-              <h2 className="text-lg font-bold">E-mails do sistema</h2>
-              <p className={cn("mt-1 text-sm", muted)}>
-                Boas-vindas, agendamento realizado, cancelado, redefinição de senha e os outros enviados automaticamente.
-                Os textos ficam em Marketing → Templates; logo, contato e redes vêm de Dados do estúdio.
-              </p>
-              <Link href="/admin/marketing/templates?canal=email" className={cn(secondaryButton, "mt-4")}>
-                Abrir e-mails do sistema
-              </Link>
             </section>
           )}
         </div>

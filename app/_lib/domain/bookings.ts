@@ -11,6 +11,7 @@ import {
   type Busy,
 } from "../availability";
 import { catalogOf } from "../catalog";
+import { getScopedCustomerIds } from "../customers";
 import { sql } from "drizzle-orm";
 import { col, expiredNotices, updateParts, type Db, type StoredReservation } from "../db";
 import * as t from "../db-schema";
@@ -281,7 +282,11 @@ function adminSlot(
   return { service, professionalId: keepOrPick(current, service, date, time, busy, rules) };
 }
 
-/** Estúdio marca para um cliente (pode ser em data passada, para registrar um atendimento). Devolve o id. */
+/**
+ * Estúdio marca para um cliente (pode ser em data passada, para registrar um atendimento). Devolve o id.
+ * Barbeiro só marca em data passada para cliente que já está na ficha dele: senão
+ * uma reserva antiga inventada traria qualquer cliente para a ficha e o chat.
+ */
 export async function bookByAdmin(
   input: {
     customerId: string;
@@ -297,6 +302,12 @@ export async function bookByAdmin(
   if (!isTime(input.time)) throw invalid("Escolha o horário.", "time");
   const { customerId, serviceId, date, time } = input;
   const note = cleanNote(input.note);
+  if (!scope.all && isPast({ date, time }, nowInStudio())) {
+    const mine = await getScopedCustomerIds(scope);
+    if (mine && !mine.has(customerId)) {
+      throw invalid("Data passada só para cliente que já é seu. Para outro cliente, escolha um horário a partir de agora.", "date");
+    }
+  }
   const parts = bookingParts({ dates: [date], userIds: [customerId, actorId] });
   return updateParts(parts, BOOKING_SETTINGS, dayLocks([date]), (db) => {
     const customer = db.users.find((u) => u.id === customerId && roleOf(u) === "cliente");

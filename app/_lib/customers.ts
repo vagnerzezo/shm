@@ -193,6 +193,16 @@ export async function listCustomers(
   };
 }
 
+/**
+ * Reserva que põe o cliente na ficha do barbeiro: ativa ou, se cancelada,
+ * marcada pelo próprio cliente. Marcada pelo painel e cancelada não conta,
+ * senão o barbeiro traria qualquer cliente para a ficha (e o chat) só
+ * marcando e cancelando. Igual em `scopedCustomersSql`.
+ */
+function countsForScope(r: Pick<Db["reservations"][number], "cancelledAt" | "createdBy">) {
+  return !isCancelled(r) || r.createdBy !== "admin";
+}
+
 /** Igual a `getCustomers`, sobre um banco já lido. */
 export function customersFrom(db: Pick<Db, "users" | "reservations" | "services" | "professionals">, scope?: Scope, mode: "lista" | "ficha" = "lista"): CustomerSummary[] {
   const now = nowInStudio();
@@ -208,7 +218,7 @@ export function customersFrom(db: Pick<Db, "users" | "reservations" | "services"
   const inScope = (u: (typeof db.users)[number]) => {
     if (!scope || scope.all) return true;
     if (mode === "lista") return (byUser.get(u.id) ?? []).some((r) => isDone(r, now));
-    return byUser.has(u.id) || u.createdBy === scope.userId;
+    return (byUser.get(u.id) ?? []).some(countsForScope) || u.createdBy === scope.userId;
   };
 
   return db.users
@@ -256,7 +266,7 @@ export async function getCustomer(id: string, scope?: Scope) {
 
 /**
  * Ids dos clientes que o escopo vê na ficha (`null` = todos): barbeiro, quem
- * tem reserva com ele (qualquer situação) ou foi cadastrado por ele.
+ * tem reserva com ele (ativa, ou cancelada se o cliente marcou) ou foi cadastrado por ele.
  */
 export async function getScopedCustomerIds(scope?: Scope): Promise<Set<string> | null> {
   if (!scope || scope.all) return null;
@@ -268,7 +278,7 @@ export async function getScopedCustomerIds(scope?: Scope): Promise<Set<string> |
 
 /**
  * Condição sobre a tabela `users` (sem apelido): clientes da ficha do barbeiro,
- * com reserva com ele (qualquer situação) ou cadastrados por ele.
+ * com reserva com ele (ativa, ou cancelada se o cliente marcou) ou cadastrados por ele.
  */
 export function scopedCustomersSql(scope: { professionalId: string; userId: string }, services: Service[]): SQL {
   // "Reserva com ele": gravada com ele ou, sem profissional gravado, de um serviço dele.
@@ -278,6 +288,7 @@ export function scopedCustomersSql(scope: { professionalId: string; userId: stri
   const his = list(services.filter((s) => s.professionalId === scope.professionalId).map((s) => s.id));
   return sql`(users.created_by = ${scope.userId} or exists (
     select 1 from reservations r where r.user_id = users.id and r.service_id in (${all})
+      and (r.cancelled_at is null or r.created_by is distinct from 'admin')
       and (r.professional_id = ${scope.professionalId} or (r.professional_id is null and r.service_id in (${his})))))`;
 }
 

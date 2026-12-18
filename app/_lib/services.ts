@@ -11,6 +11,7 @@ import type { ProfessionalColor, StoredProfessional, StoredService } from "./db"
 export type Service = StoredService & { professionalName?: string };
 export type Professional = StoredProfessional;
 
+/** Catálogo de exemplo: só para os testes e os scripts (o estúdio começa vazio). */
 export const DEFAULT_SERVICES: Service[] = [
   { id: "barba-heitor", name: "Barba com Heitor", category: "Heitor", professionalId: "heitor", durationMinutes: 45, priceCents: 6000 },
   { id: "barba-jimmy", name: "Barba com Jimmy", category: "Barbearia", professionalId: "jimmy", durationMinutes: 45, priceCents: 5000 },
@@ -23,6 +24,7 @@ export const DEFAULT_SERVICES: Service[] = [
   { id: "corte-esfoliacao", name: "Corte e esfoliação facial", category: "Barbearia", durationMinutes: 75, priceCents: 10000 },
 ];
 
+/** Profissionais de exemplo: só para os testes e os scripts. */
 export const DEFAULT_PROFESSIONALS: Professional[] = [
   { id: "heitor", name: "Heitor", color: "blue" },
   { id: "jimmy", name: "Jimmy", color: "violet" },

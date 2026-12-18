@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { before, describe, test } from "node:test";
 import { addDays, nowInStudio } from "../app/_lib/availability";
 import { serviceJson } from "../app/_lib/api/serialize";
-import { updateDb } from "../app/_lib/db";
+import { sql } from "drizzle-orm";
+import { ensureCatalog, getCatalog, professionalNameOf } from "../app/_lib/catalog";
+import { orm, updateDb } from "../app/_lib/db";
 import { bookForCustomer } from "../app/_lib/domain/bookings";
 import { availabilityFor, servicesByCategory } from "../app/_lib/domain/catalog";
 import { DomainError } from "../app/_lib/errors";
@@ -86,5 +88,33 @@ describe("catálogo e horários livres", () => {
         delete db.services!.find((s) => s.id === "corte-heitor")!.active;
       });
     }
+  });
+});
+
+describe("estúdio sem catálogo", () => {
+  before(async () => {
+    await resetTestDb();
+    await orm.execute(sql`truncate services, professionals`);
+  });
+
+  test("sem cadastro, não aparece serviço nem profissional de exemplo", async () => {
+    const { services, professionals } = await getCatalog();
+    assert.deepEqual([services.length, professionals.length], [0, 0]);
+    assert.deepEqual(await servicesByCategory(), { categories: [] });
+    assert.equal(await professionalNameOf("heitor"), undefined);
+  });
+
+  test("marcar sem serviço cadastrado é recusado", async () => {
+    await assert.rejects(bookForCustomer(cliente.id, [{ serviceId: "corte-heitor", date: DAY, time: "10:00" }]), (e) => e instanceof DomainError);
+  });
+
+  test("a primeira gravação do catálogo começa vazia", async () => {
+    await updateDb((db) => {
+      const { services, professionals } = ensureCatalog(db);
+      assert.deepEqual([services.length, professionals.length], [0, 0]);
+      professionals.push({ id: "novo", name: "Novo", color: "blue" });
+    });
+    const { services, professionals } = await getCatalog();
+    assert.deepEqual([services.length, professionals.map((p) => p.id)], [0, ["novo"]]);
   });
 });

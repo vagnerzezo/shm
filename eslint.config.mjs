@@ -11,6 +11,9 @@ const eslintConfig = defineConfig([
     ".next/**",
     // Build do servidor de teste (`pnpm test:server`).
     ".next-test/**",
+    // Ambiente Python do gerador do relatório de segurança (fora do git).
+    "docs/security-audit/.venv/**",
+    "docs/security-audit/_build/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

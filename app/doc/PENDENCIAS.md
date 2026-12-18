@@ -33,7 +33,19 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 
 **Configurações sem "E-mails do sistema" (18/12, publicado na `main` em `d78c160`):** a seção era só um atalho para Marketing → Templates, onde os e-mails do sistema ficam. `?secao=emails` agora abre Agenda. Conferido no `dev`.
 
-**Acesso do profissional (18/12 à noite, branch `fix/acesso-profissional`, na `homolog`, ainda não na `main`):** na produção, o acesso criado para o Heitor novo virou **admin** (um toque em "Admin" na tela Equipe grava na hora) e o cartão de Profissionais só reconhecia conta de barbeiro, então mostrava "sem acesso ao app". Agora o cartão lista toda conta da equipe ligada ao profissional (menos a do admin logado), com o papel, e tem "Trocar e-mail" e "Nova senha" (`setStaffEmail` e `setBarberPassword` com `managedAccess` em `domain/barber.ts`). "Remover acesso" continua só para barbeiro. Conferido no navegador com o banco de teste; 3 testes novos em `tests/barber.test.ts`; 94 testes de acesso ok.
+**Acesso do profissional (18/12 à noite, branch `fix/acesso-profissional`, publicado na `main` em `c30e9e4` com ok do dono):** na produção, o acesso criado para o Heitor novo virou **admin** (um toque em "Admin" na tela Equipe grava na hora) e o cartão de Profissionais só reconhecia conta de barbeiro, então mostrava "sem acesso ao app". Agora o cartão lista toda conta da equipe ligada ao profissional (menos a do admin logado), com o papel, e tem "Trocar e-mail" e "Nova senha" (`setStaffEmail` e `setBarberPassword` com `managedAccess` em `domain/barber.ts`). "Remover acesso" continua só para barbeiro (mudou depois, ver "Excluir profissional"). Conferido no navegador com o banco de teste; 3 testes novos em `tests/barber.test.ts`; 94 testes de acesso ok.
+
+**Cartão do profissional redesenhado (18/12, branch `feat/cartao-profissional`, publicado na `main` em `cd0c210` com ok do dono):** avatar com a cor e as iniciais; abaixo do nome, serviços e horários marcados; bloco "Acesso ao app" com o papel explicado ("Admin · vê todo o estúdio" / "Barbeiro · vê a própria agenda") e "Trocar e-mail" e "Nova senha" à direita; "Criar acesso" com descrição. Conferido no navegador (computador) com o banco de teste. **Não conferido no celular** (a janela do navegador não encolheu): vale abrir no telefone.
+
+**Excluir profissional (18/12, branch `feat/excluir-profissional`, publicado na `main` em `4296a66` com ok do dono):** botão "Excluir" (vermelho) ao lado de "Editar" no cartão. Com confirmação; quando ainda não dá, o botão mostra o motivo (serviços, horários marcados, acesso ao app ou "Sou eu"). O remover que tinha ido para dentro do "Editar" saiu de lá. "Remover acesso" agora vale também para admin ligado ao profissional (nunca a própria conta): `removeBarberAccess(userId, actorId)` usa `managedAccess`. Teste novo em `tests/barber.test.ts` (33/33). Conferido no navegador com o banco de teste: criar e excluir um profissional; aviso de bloqueio aparece.
+
+**Estado da produção na noite de 18/12 (leitura do banco às 19:48):** profissional ativo só o "Heitor" novo (`heitor-2`), com a conta dele como **admin** (não barbeiro). Nenhum serviço cadastrado, então o agendamento mostra "Nenhum serviço encontrado". Para excluir esse Heitor: no cartão, "Remover acesso" e depois "Excluir". Se ele for continuar, decidir se deve ser Barbeiro (Equipe e permissões).
+
+**Próxima sessão começa por aqui:**
+1. Dono confirma se o e-mail de redefinição de senha chegou (DNS do Resend arrumado em 18/12).
+2. Dono cadastra profissionais e serviços na produção (e decide o papel do Heitor).
+3. Abrir Configurações → Profissionais no celular e conferir o cartão novo.
+4. Oferecido e não respondido: a tela "Equipe e permissões" listar também profissionais sem acesso.
 
 **Ainda valem:**
 1. Decisão do dono: Neon pago e Vercel Pro (ver "Decisão do dono" abaixo).

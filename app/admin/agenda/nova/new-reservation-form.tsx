@@ -105,6 +105,7 @@ export function NewReservationForm({
   today,
   times,
   customerId,
+  barber = false,
 }: {
   customers: CustomerOption[];
   services: Service[];
@@ -112,6 +113,8 @@ export function NewReservationForm({
   today: string;
   times: string[];
   customerId: string;
+  /** Barbeiro: data passada só para cliente que já é dele (o servidor confere). */
+  barber?: boolean;
 }) {
   const [state, action, pending] = useActionState(createReservationByAdmin, { error: null });
   const [serviceId, setServiceId] = useState("");
@@ -161,7 +164,11 @@ export function NewReservationForm({
           <span className={labelClass}>Data</span>
           <input type="date" name="data" required defaultValue={date} className={cn(fieldClass, "mt-1.5")} />
           {/* Datas passadas são permitidas: servem para registrar um atendimento já feito. */}
-          <span className="mt-1.5 block text-xs text-black/50">Pode ser uma data passada, para registrar um atendimento.</span>
+          <span className="mt-1.5 block text-xs text-black/50">
+            {barber
+              ? "Pode ser uma data passada, para registrar um atendimento de cliente seu."
+              : "Pode ser uma data passada, para registrar um atendimento."}
+          </span>
         </label>
         <label>
           <span className={labelClass}>Horário</span>

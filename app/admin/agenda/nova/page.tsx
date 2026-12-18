@@ -59,6 +59,7 @@ export default async function NovaReservaPage(props: PageProps<"/admin/agenda/no
           today={now.date}
           times={scheduleTimes(rules.settings)}
           customerId={oneParam(params.cliente)}
+          barber={!scope.all}
         />
       </div>
     </>

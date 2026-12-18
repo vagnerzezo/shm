@@ -12,6 +12,7 @@ import {
 } from "../app/_lib/domain/bookings";
 import type { Scope } from "../app/_lib/access";
 import { DomainError } from "../app/_lib/errors";
+import { getCustomer, getScopedCustomerIds } from "../app/_lib/customers";
 import { markCancelled } from "../app/_lib/reservations";
 import { resetTestDb } from "../scripts/test-reset";
 import { USERS } from "./fixtures";
@@ -311,5 +312,40 @@ describe("reservas do painel com escopo de barbeiro", () => {
     const [id] = await bookForCustomer(cliente.id, [item("corte-heitor", "10:00")]);
     await rescheduleByAdmin(id, OTHER_DAY, "15:00", heitor);
     assert.ok(await markCancelled(id, "admin", {}, heitor));
+  });
+});
+
+describe("ficha do barbeiro não cresce por reserva do painel", () => {
+  beforeEach(resetTestDb);
+  const heitor: Scope = { all: false, professionalId: "heitor", userId: USERS.heitor.id };
+  const PAST = addDays(nowInStudio().date, -3);
+  const inFicha = async (id: string) => ((await getScopedCustomerIds(heitor)) ?? new Set()).has(id) && (await getCustomer(id, heitor)) !== null;
+
+  test("barbeiro não marca em data passada para cliente fora da ficha", async () => {
+    await assert.rejects(
+      bookByAdmin({ customerId: cliente.id, serviceId: "corte-heitor", date: PAST, time: "10:00" }, heitor, USERS.heitor.id),
+      (e) => rejectsWith("validation")(e) && Boolean((e as DomainError).fields?.date),
+    );
+    assert.equal((await readDb()).reservations.length, 0);
+    assert.equal(await inFicha(cliente.id), false);
+  });
+
+  test("barbeiro registra atendimento passado de cliente da ficha", async () => {
+    await bookByAdmin({ customerId: cliente.id, serviceId: "corte-heitor", date: addDays(PAST, -7), time: "10:00" });
+    await bookByAdmin({ customerId: cliente.id, serviceId: "corte-heitor", date: PAST, time: "10:00" }, heitor, USERS.heitor.id);
+    assert.equal((await active()).length, 2);
+  });
+
+  test("reserva marcada pelo painel e cancelada não põe o cliente na ficha", async () => {
+    const id = await bookByAdmin({ customerId: cliente.id, serviceId: "corte-heitor", date: DAY, time: "10:00" }, heitor, USERS.heitor.id);
+    assert.equal(await inFicha(cliente.id), true);
+    assert.ok(await markCancelled(id, "admin", {}, heitor));
+    assert.equal(await inFicha(cliente.id), false);
+  });
+
+  test("reserva do próprio cliente, mesmo cancelada, mantém o cliente na ficha", async () => {
+    const [id] = await bookForCustomer(cliente.id, [item("corte-heitor", "10:00")]);
+    await cancelForCustomer(cliente.id, id);
+    assert.equal(await inFicha(cliente.id), true);
   });
 });

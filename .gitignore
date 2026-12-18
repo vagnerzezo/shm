@@ -49,3 +49,6 @@ next-env.d.ts
 # banco e servidor de teste
 .env.test
 .next-test
+
+# Logs do playwright-cli (testes no navegador)
+.playwright-cli/

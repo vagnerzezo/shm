@@ -201,7 +201,7 @@ export async function setStaffEmailAction(_prev: CatalogFormState, formData: For
 }
 
 export async function removeBarberAccessAction(formData: FormData) {
-  await assertAdmin();
-  await removeBarberAccess(text(formData, "id"));
+  const admin = await assertAdmin();
+  await removeBarberAccess(text(formData, "id"), admin.id);
   refresh();
 }

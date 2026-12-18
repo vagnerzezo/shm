@@ -1,4 +1,5 @@
-import { roleOf } from "./auth";
+import { getCurrentUser, roleOf } from "./auth";
+import { DomainError } from "./errors";
 import { addDays, formatLongDate, nowInStudio } from "./availability";
 import { addMessage } from "./chat";
 import { dayKey } from "./chat-format";
@@ -344,7 +345,13 @@ async function run(send: boolean): Promise<RunResult> {
   return result;
 }
 
+/**
+ * Dados do Marketing (modelos, regras, envios e a lista de clientes): só para o admin.
+ * Checa aqui também, porque o `requireAdmin` do layout não segura a página no Next.
+ */
 export async function getMarketingData() {
+  const user = await getCurrentUser();
+  if (user?.role !== "admin") throw new DomainError("forbidden", "Sem permissão.");
   const db = await readDb();
   return {
     templates: db.templates,

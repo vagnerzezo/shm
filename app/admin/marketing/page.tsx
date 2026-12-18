@@ -3,6 +3,7 @@ import { ChatIcon, MailIcon } from "@/app/_components/icons";
 import { addDays, formatLongDate, nowInStudio } from "@/app/_lib/availability";
 import { formatClock, formatDay } from "@/app/_lib/chat-format";
 import type { Channel } from "@/app/_lib/db";
+import { requireAdmin } from "@/app/_lib/auth";
 import { getMarketingData } from "@/app/_lib/marketing";
 import { retryDispatch } from "@/app/_lib/marketing-actions";
 import { channelLabel } from "@/app/_lib/marketing-template";
@@ -18,6 +19,7 @@ function ranRecently(iso?: string) {
 }
 
 export default async function MarketingOverviewPage() {
+  await requireAdmin("/admin/marketing");
   const { templates, rules, dispatches, settings, customers } = await getMarketingData();
   const today = nowInStudio().date;
   const since = addDays(today, -30);

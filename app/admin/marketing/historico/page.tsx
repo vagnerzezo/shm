@@ -4,6 +4,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "@/app/_components/icons";
 import { formatLongDate } from "@/app/_lib/availability";
 import { formatClock, formatDay } from "@/app/_lib/chat-format";
 import type { DispatchStatus } from "@/app/_lib/db";
+import { requireAdmin } from "@/app/_lib/auth";
 import { channelOf, getMarketingData } from "@/app/_lib/marketing";
 import { retryDispatch } from "@/app/_lib/marketing-actions";
 import { htmlToText } from "@/app/_lib/email-html";
@@ -18,6 +19,7 @@ const one = oneParam;
 
 
 export default async function MarketingHistoryPage(props: PageProps<"/admin/marketing/historico">) {
+  await requireAdmin("/admin/marketing/historico");
   const params = await props.searchParams;
   const canal = channelOf(one(params.canal)) ?? "";
   const status = dispatchStatuses.some((s) => s.id === one(params.status)) ? (one(params.status) as DispatchStatus) : "";

@@ -10,6 +10,7 @@ import {
   linkAdminToProfessional,
   removeBarberAccess,
   setBarberPassword,
+  setStaffEmail,
   removeProfessional,
   saveProfessional as saveProfessionalData,
 } from "./domain/barber";
@@ -176,14 +177,26 @@ export async function linkOwnAccountAction(formData: FormData) {
   refresh();
 }
 
-/** Admin define uma nova senha provisória para o barbeiro (as sessões dele são encerradas). */
+/** Admin define uma nova senha provisória para o acesso (as sessões dele são encerradas). */
 export async function setBarberPasswordAction(_prev: CatalogFormState, formData: FormData): Promise<CatalogFormState> {
-  await assertAdmin();
+  const admin = await assertAdmin();
   try {
-    await setBarberPassword(text(formData, "id"), String(formData.get("senha") ?? ""));
+    await setBarberPassword(text(formData, "id"), String(formData.get("senha") ?? ""), admin.id);
   } catch (error) {
     return { error: messageOf(error) };
   }
+  return { error: null, saved: true };
+}
+
+/** Admin troca o e-mail de login de um acesso ligado a profissional. */
+export async function setStaffEmailAction(_prev: CatalogFormState, formData: FormData): Promise<CatalogFormState> {
+  const admin = await assertAdmin();
+  try {
+    await setStaffEmail(admin.id, text(formData, "id"), text(formData, "email"));
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  refresh();
   return { error: null, saved: true };
 }
 

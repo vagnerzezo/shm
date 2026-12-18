@@ -258,11 +258,11 @@ async function ProfessionalsSection({ meId, meProfessional }: { meId: string; me
         services: services.filter((s) => s.professionalId === p.id).length,
         // Atendimentos futuros atribuídos a ele (inclui serviços sem profissional fixo).
         upcoming: reservations.filter((r) => r.professionalId === p.id && !r.cancelledAt && r.date >= today).length,
+        // Contas da equipe ligadas a ele (barbeiro ou outro admin); a sua é o "Sou eu".
         access: users
-          .filter((u) => u.role === "barbeiro" && u.professionalId === p.id)
-          .map((u) => ({ id: u.id, email: u.email })),
+          .filter((u) => u.id !== meId && u.professionalId === p.id)
+          .map((u) => ({ id: u.id, email: u.email, role: u.role === "admin" ? ("admin" as const) : ("barbeiro" as const) })),
         isMe: meProfessional === p.id,
-        otherAdmins: users.filter((u) => u.role === "admin" && u.id !== meId && u.professionalId === p.id).length,
       }))}
       linkedToMe={nameOf(meProfessional) ?? null}
     />

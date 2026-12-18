@@ -17,7 +17,7 @@ import { assertPassword, normalizeEmail } from "./account";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const invalid = (message: string, field?: string) =>
   new DomainError("validation", message, field ? { [field]: message } : undefined);
-const notAllowed = () => new DomainError("forbidden", "Essa conta não é de barbeiro.");
+const notAllowed = () => new DomainError("forbidden", "Essa conta não é um acesso de profissional que você possa mudar.");
 
 /** Cria a conta do barbeiro ligada a um profissional (pelo código). Telefone fica vazio. Devolve o id. */
 export async function createBarberAccess(input: {
@@ -80,15 +80,42 @@ export async function removeBarberAccess(userId: string): Promise<void> {
   });
 }
 
-/** Admin define uma nova senha para o barbeiro e encerra as sessões abertas dele. Só vale para contas `barbeiro`. */
-export async function setBarberPassword(userId: string, password: unknown): Promise<void> {
+/**
+ * Conta que o admin gerencia pelo cartão do profissional: barbeiro, ou outro
+ * admin ligado a um profissional. Nunca a de quem age (essa muda em Meus dados).
+ */
+function managedAccess(db: { users: User[] }, userId: string, actorId?: string): User {
+  const user = db.users.find((u) => u.id === userId);
+  const role = user ? roleOf(user) : "cliente";
+  const ok = role === "barbeiro" || (role === "admin" && Boolean(user!.professionalId));
+  if (!user || !ok || userId === actorId) throw notAllowed();
+  return user;
+}
+
+/** Admin define uma nova senha para o acesso (barbeiro ou admin ligado a profissional) e encerra as sessões abertas dele. */
+export async function setBarberPassword(userId: string, password: unknown, actorId?: string): Promise<void> {
   assertPassword(password);
   const passwordHash = await hashPassword(password);
   await updateDb((db) => {
-    const user = db.users.find((u) => u.id === userId);
-    if (!user || roleOf(user) !== "barbeiro") throw notAllowed();
+    const user = managedAccess(db, userId, actorId);
     user.passwordHash = passwordHash;
     db.sessions = db.sessions.filter((s) => s.userId !== userId);
+  });
+}
+
+/** Admin troca o e-mail de login de um acesso ligado a profissional. */
+export async function setStaffEmail(actorId: string, userId: string, rawEmail: unknown): Promise<void> {
+  const email = normalizeEmail(rawEmail);
+  if (email.length > 120 || !EMAIL_RE.test(email)) throw invalid("Informe um e-mail válido.", "email");
+  await updateDb((db) => {
+    const actor = db.users.find((u) => u.id === actorId);
+    if (!actor || roleOf(actor) !== "admin") throw new DomainError("forbidden", "Só admin muda o acesso.");
+    const user = managedAccess(db, userId, actorId);
+    if (db.users.some((u) => u.id !== userId && u.email === email)) {
+      const message = "Já existe uma conta com esse e-mail.";
+      throw new DomainError("email_taken", message, { email: message });
+    }
+    user.email = email;
   });
 }
 

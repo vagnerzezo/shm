@@ -14,6 +14,7 @@ import {
   removeProfessional,
   saveProfessional,
   setBarberPassword,
+  setStaffEmail,
 } from "../app/_lib/domain/barber";
 import { bookForCustomer } from "../app/_lib/domain/bookings";
 import { homeOf, roleOf, toCustomer } from "../app/_lib/roles";
@@ -246,5 +247,42 @@ describe("agenda do barbeiro e comparecimento", () => {
   test("admin marca qualquer uma", async () => {
     await setAttendanceFor({ role: "admin" }, "j-passada", "compareceu");
     assert.equal(await attendanceOf("j-passada"), "compareceu");
+  });
+});
+
+describe("acesso ligado ao profissional: e-mail e senha", () => {
+  beforeEach(resetTestDb);
+  // Outro admin que também atende como Jimmy (como o "Heitor" virou admin pela tela Equipe).
+  const linkedAdmin = async () => {
+    await updateDb((db) => {
+      const jimmy = db.users.find((u) => u.id === USERS.jimmy.id)!;
+      jimmy.role = "admin";
+    });
+    return USERS.jimmy.id;
+  };
+
+  test("admin ligado a profissional também recebe nova senha, mas ninguém troca a própria por aqui", async () => {
+    const id = await linkedAdmin();
+    await setBarberPassword(id, "nova-senha-admin", USERS.admin.id);
+    assert.equal((await authenticate(USERS.jimmy.email, "nova-senha-admin")).id, id);
+    await assert.rejects(setBarberPassword(id, "outra-senha-boa", id), rejectsWith("forbidden"));
+  });
+
+  test("troca o e-mail do acesso e a pessoa passa a entrar com o novo", async () => {
+    await setStaffEmail(USERS.admin.id, USERS.heitor.id, "  Heitor.Novo@SHM.test ");
+    assert.equal((await userById(USERS.heitor.id))!.email, "heitor.novo@shm.test");
+    assert.equal((await authenticate("heitor.novo@shm.test", USERS.heitor.password)).id, USERS.heitor.id);
+    const id = await linkedAdmin();
+    await setStaffEmail(USERS.admin.id, id, "jimmy.admin@shm.test");
+    assert.equal((await userById(id))!.email, "jimmy.admin@shm.test");
+  });
+
+  test("e-mail inválido, repetido, de cliente ou o próprio é recusado", async () => {
+    await assert.rejects(setStaffEmail(USERS.admin.id, USERS.heitor.id, "nao-e-email"), rejectsWith("validation", "email"));
+    await assert.rejects(setStaffEmail(USERS.admin.id, USERS.heitor.id, USERS.cliente.email), rejectsWith("email_taken"));
+    await assert.rejects(setStaffEmail(USERS.admin.id, USERS.cliente.id, "novo@shm.test"), rejectsWith("forbidden"));
+    await assert.rejects(setStaffEmail(USERS.admin.id, USERS.admin.id, "novo@shm.test"), rejectsWith("forbidden"));
+    await assert.rejects(setStaffEmail(USERS.heitor.id, USERS.jimmy.id, "novo@shm.test"), rejectsWith("forbidden"));
+    assert.equal((await userById(USERS.heitor.id))!.email, USERS.heitor.email);
   });
 });

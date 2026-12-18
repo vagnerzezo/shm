@@ -143,7 +143,6 @@ drizzle/                   migrações do banco (Drizzle)
 
 | Variável | Uso | Obrigatória |
 |---|---|---|
-| `ADMIN_EMAILS` | E-mails que entram como admin (além de quem tem `role: "admin"` no banco) | não |
 | `RESEND_API_KEY` | Chave do Resend | para enviar e-mail |
 | `MARKETING_EMAIL_FROM` | Remetente de todos os e-mails (marketing e sistema) | para enviar e-mail |
 | `APP_URL` | Endereço público usado nos links dos e-mails (padrão `http://localhost:3000`) | em produção |
@@ -159,7 +158,7 @@ drizzle/                   migrações do banco (Drizzle)
 
 ### 4.1 Autenticação e perfis
 
-- Três perfis: `cliente` (padrão), `barbeiro` e `admin`. É admin quem tem `role: "admin"` no banco **ou** cujo e-mail está em `ADMIN_EMAILS`.
+- Três perfis: `cliente` (padrão), `barbeiro` e `admin`. É admin quem tem `role: "admin"` no banco (o atalho `ADMIN_EMAILS` foi removido em 18/12/2026).
 - **Barbeiro** (desde 2026-11-18): conta criada pelo admin em Serviços > Profissionais, ligada a um profissional (`users.professional`). Vê só a agenda desse profissional (`/barbeiro` no site, `/api/v1/barber/*` no app) e marca compareceu/faltou; não marca, não remarca, não cancela, não vê preço, clientes, chat nem marketing. O admin pode ligar a própria conta a um profissional ("Sou eu") e ganha "Minha agenda" no menu.
 - **Área do barbeiro** (desde 2026-11-20): todo barbeiro com profissional tem, fixo, **Minha agenda** (`/admin/agenda` filtrada: marca, remarca, cancela e marca presença; "Novo horário" busca todos os clientes, só nome e telefone), **Clientes** (lista só com quem ele já atendeu — reserva realizada, sem falta; a ficha abre para qualquer reserva com ele ou cadastrado por ele; edita nome, telefone e observação, não e-mail nem autorizações; pode cadastrar), **Histórico** (só os dele) e **Meus dados**. Início do painel, Chat, Marketing, Serviços, Configurações, CSV e senha/desativar/excluir cliente são só admin. Em Configurações → Equipe o admin escolhe só o papel (admin/barbeiro). Regra central em `app/_lib/access.ts` (`canOpen`, `scopeOf`); `users.menus` ficou sem uso. Barbeiro sem profissional vai para Meus dados. Admin com "Sou eu" mantém a lista do dia em `/barbeiro`.
 - **Chat do barbeiro** (desde 2026-11-20): o barbeiro tem o menu Chat com os clientes da ficha dele (horário com ele ou cadastrados por ele), na conversa única do estúdio. Mensagens da equipe guardam o autor (`messages.author_id`); o cliente vê o primeiro nome de quem respondeu (sem autor: "Estúdio"); a API devolve `authorName`.

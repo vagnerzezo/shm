@@ -19,13 +19,13 @@ export type Customer = {
   professionalId?: string;
 };
 
-/** E-mails em `ADMIN_EMAILS` (separados por vírgula) também entram como admin. */
+/**
+ * Perfil da conta: só o `role` gravado no banco. (Não há mais `ADMIN_EMAILS`:
+ * o e-mail não é verificado no cadastro, então um e-mail da lista ainda sem
+ * conta viraria admin de quem se cadastrasse com ele.)
+ */
 export function roleOf(user: Pick<User, "email" | "role">): Role {
-  const admins = (process.env.ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  if (user.role === "admin" || admins.includes(user.email)) return "admin";
+  if (user.role === "admin") return "admin";
   return user.role === "barbeiro" ? "barbeiro" : "cliente";
 }
 

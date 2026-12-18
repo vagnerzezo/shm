@@ -84,8 +84,7 @@ export function setPushSender(fake: PushSender | null): void {
 /** Envia os avisos de reserva aos aparelhos de quem deve saber. Chamado pelo updateDb (via after). Sem chaves, não faz nada. */
 export async function sendPush(notices: Notification[]): Promise<void> {
   if (!pushEnabled() || !notices.some((n) => TITLES[n.kind])) return;
-  // Só as colunas que decidem quem recebe, sem carregar o banco inteiro. Todos os
-  // usuários: ADMIN_EMAILS faz admin quem não tem papel gravado.
+  // Só as colunas que decidem quem recebe, sem carregar o banco inteiro.
   const rows = await orm
     .select({
       id: usersTable.id,

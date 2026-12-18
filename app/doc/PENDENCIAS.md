@@ -22,7 +22,7 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 1. ~~Suíte completa na `homolog` com tudo junto~~ **334/334 em 18/12** (8 testes novos; ~26 min).
 2. ~~Conferir no navegador logado como **barbeiro**~~ **ok do dono em 18/12.** Era: `/admin/marketing` volta para `/barbeiro`; em "Nova reserva", data passada para cliente que não é dele mostra o erro. A senha do barbeiro em `.data/contas-teste.txt` não vale mais no `dev` (regerar com `scripts/criar-contas-teste.ts` ou trocar pela tela).
 3. ~~Com o ok do dono: `homolog` na `main`~~ **Publicado em 18/12** (sem migração).
-4. Decidir sobre `.data/`: apagar `contas-teste-producao.txt` (contas já apagadas da produção em 17/12), `env.local.antes-branch-dev` e `backup-producao-2026-11-27-contas-teste.json`? Por ora só ficaram com `chmod 600`. As credenciais de produção do `.env` ficaram (o `.env` é usado para as migrações).
+4. ~~Arquivos antigos de `.data/`~~ **Apagados em 18/12 com ok do dono** (`contas-teste-producao.txt`, `env.local.antes-branch-dev`, `backup-producao-2026-11-27-contas-teste.json`). **Falta decidir:** tirar do `.env` local as credenciais de produção (`DATABASE_URL`, `RESEND_API_KEY`, `VAPID_PRIVATE_KEY`) e puxar com `vercel env pull` só para migrar, ou deixar (já com `chmod 600`).
 5. ~~Commitar `docs/security-audit/`~~ **Feito em 18/12** (sem `.venv/` e `_build/`; o eslint ignora essas pastas).
 
 **Decisões do dono (18/12):** o barbeiro continua vendo todos os clientes na busca de "Nova reserva" (o estúdio é novo; rever se crescer). Neon pago, Vercel Pro e domínio próprio ficam para depois.

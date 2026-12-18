@@ -1,16 +1,36 @@
 # Pendências — Studio Heitor Macks (SHM)
 
-**Atualizado em:** 2026-12-17.
+**Atualizado em:** 2026-12-18.
 **Estado atual:** site em produção em https://shm-eta.vercel.app (deploy automático a cada push na `main`; desde 2026-12-01 os ajustes passam antes pela branch `homolog`, ver "Branches" no `README.md`), banco no projeto Neon `shm` com as migrações até a `0013` (a `0013`, que apaga as colunas antigas `professional`, aplicada na produção, no `dev` e no banco de teste em 2026-12-17). Em 2026-11-27 o **redesign completo** (área do cliente + painel de admin e barbeiro, celular e computador) foi para a `main` e para a produção. Desenvolvimento no branch `dev` do Neon (ver "Banco do desenvolvimento" abaixo).
 
 Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o produto.
 
-## Onde paramos (2026-12-17)
+## Onde paramos (2026-12-18)
+
+**Auditoria de segurança feita (madrugada de 18/12), nada corrigido ainda.** Relatório em `docs/security-audit/relatorio-auditoria-seguranca.pdf`, issues prontas em `docs/security-audit/issues-github.md` (gerador: `docs/security-audit/gerar_relatorio.py`). Nada disso foi commitado. Ajustes para fazer, nesta ordem (cada um numa branch, junta na `homolog`):
+
+1. **A1 · Alta: Marketing aparece sem login.** As 4 páginas de `/admin/marketing` só têm `requireAdmin` no `layout.tsx:12`, e o Next renderiza a página mesmo assim (conferido no servidor de teste: GET anônimo em `/admin/marketing/historico` traz o conteúdo). Corrigir: `requireAdmin` em cada `page.tsx` (`page.tsx`, `emails/`, `mensagens/`, `historico/`) e checagem de admin dentro de `getMarketingData()` (`app/_lib/marketing.ts:347`). Fazer primeiro e já levar para a `main`.
+2. **M1 · Média: barbeiro amplia o próprio escopo.** Marcar (pode ser em data passada) e cancelar uma reserva para qualquer cliente faz o cliente entrar na ficha e no chat dele. Corrigir: a ficha conta só reservas válidas (`customers.ts:211` e `scopedCustomersSql`, linhas 279-281); barbeiro não marca em data passada (`bookByAdmin`, `bookings.ts:296`).
+3. **M2 · Média: `ADMIN_EMAILS`** dá admin a e-mail não verificado (`roles.ts:22-29`). Remover o atalho (o papel já fica no banco) e conferir que não existe na Vercel.
+4. **B1 · Baixa:** `href="{{variável}}"` nos templates aceita `javascript:` vindo do nome do cliente (`email-html.ts:34, 113-115`). Validar o esquema depois da troca ou aceitar só `{{link_agendamento}}`.
+5. **B2 · Baixa:** sem Resend, o link de redefinição de senha vai para o log da produção (`password-reset.ts:45-49`). Não logar o link em produção.
+6. **Higiene local:** adicionar `.playwright-cli/` ao `.gitignore`; limpar `.data/` (`contas-teste-producao.txt`, `env.local.antes-branch-dev`, backup de produção) ou `chmod 600`; tirar as credenciais de produção do `.env` local.
+
+Depois disso: decidir se as issues vão para o GitHub, então commitar `docs/security-audit/` (sem `.venv/` e `_build/`, que já estão no `.gitignore` da pasta).
+
+**Ainda valem:**
+1. Decisão do dono: Neon pago e Vercel Pro (ver "Decisão do dono" abaixo).
+2. Por último: domínio próprio (1.5).
+
+## Onde paramos antes (2026-12-17)
 
 **Próximos passos:**
 1. ~~Publicar a leva de 17/12 à noite~~ **Publicada em 2026-12-17** (`main` em `3a3b617`; deploy de produção Ready, `/`, `/agendamento` e `/login` com 200).
 2. Decisão do dono: Neon pago e Vercel Pro (ver "Decisão do dono" abaixo).
 3. Por último: domínio próprio (1.5).
+
+**Feito em 18/12 (madrugada):**
+- **Lembrete abre a reserva** (branch `feat/lembrete-abre-reserva`, sem migração): página nova `/reservas/<id>` com o cartão da reserva (Remarcar e Cancelar); o aviso no celular e o botão do e-mail de lembrete ("Ver minha reserva") levam direto a ela. Reserva cancelada, inexistente ou de outra pessoa mostra "Essa reserva não está mais ativa". O cartão saiu para `app/(painel)/reservas/reservation-card.tsx` (a lista usa o mesmo). Conferido no navegador (`dev`, computador e celular, logado como cliente e como outra conta; o login volta para a reserva). Testes: 326 (a única falha foi o teste que depende da hora, rodado às 00:15; repetido às 00:31, 33/33).
 
 **Feito em 17/12 (à noite):**
 - **Migração `0013`** (branch `chore/migracao-0013`): apaga as colunas antigas `professional` de `users`, `services`, `reservations`, `closures` e `notifications`. Antes de rodar, conferido no `dev` e na produção que toda linha com o nome antigo tinha o `professional_id` (0 sem código). Rodada no banco de teste (326/326), no `dev` e na produção, nessa ordem; o site no ar respondeu 200 depois. Sem deploy necessário: o código não usa essas colunas desde 15/12.
@@ -159,7 +179,7 @@ Documentos: desenho `app/doc/specs/2026-12-04-avisos-chat-lembrete-design.md`, p
 **Não testado (fica com o dono):** o aviso chegando de verdade no aparelho. O Chromium do Playwright e o Chrome controlado por automação recusam a inscrição de push ("permission denied"). Conferido no servidor de teste (porta 3100): a rota do lembrete (401 sem senha; `{"sent":1}` e depois `{"sent":0}` com reserva na janela), Configurações salva e volta preenchida, o cartão do cliente e a linha em Mensagens. Quem recebe e os textos estão nos testes automáticos (`tests/chat.test.ts`, `tests/reminders.test.ts`, `tests/push.test.ts`, `tests/cron.test.ts`).
 
 **Decisões tomadas na execução (com o custo se estiverem erradas)**
-1. Lembrete abre `/reservas`, porque a página de uma reserva só não existe. Custo: o cliente vê a lista em vez da reserva.
+1. ~~Lembrete abre `/reservas`, porque a página de uma reserva só não existe.~~ **Resolvido em 2026-12-18:** o lembrete abre `/reservas/<id>` (ver "Feito em 18/12").
 2. Rodada por endereço protegido por senha (`path` + `CRON_SECRET`), igual ao marketing, em vez da função privada do Vercel Schedules: `@vercel/schedules` não está instalado e não deu para confirmar o caminho da função do Next sem `vercel build` com a conta. Custo: a rota é pública, protegida só pela senha.
 3. Texto do lembrete não repete o profissional quando o nome do serviço já o tem ("Corte com Heitor hoje às 13:00."). Sem custo.
 4. A resposta da rota (`sent`) conta também os lembretes marcados de quem não tem aparelho inscrito. Custo: o número pode ser maior que os avisos entregues.

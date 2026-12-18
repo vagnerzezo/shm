@@ -175,7 +175,7 @@ export async function sendReminderEmail(userId: string, reservationId: string, n
   const service = r && findService(services, r.serviceId);
   if (!user || !r || !service || r.cancelledAt) return;
   const email = reminderEmail(
-    { name: user.name, booking: toBookingInfo(r, service, nameOf), when: reminderWhen(r.date, now), reservationsUrl: `${appUrl()}/reservas` },
+    { name: user.name, booking: toBookingInfo(r, service, nameOf), when: reminderWhen(r.date, now), reservationsUrl: `${appUrl()}/reservas/${r.id}` },
     studioOf(db),
     undefined,
     db.systemEmails?.lembrete,

@@ -95,7 +95,7 @@ describe("e-mails do sistema: leitura parcial", () => {
         undefined,
         db.systemEmails?.remarcacao,
       ),
-      reminderEmail({ name: user.name, booking: info("b"), when: reminderWhen(day(3), now), reservationsUrl: url }, studio, undefined, db.systemEmails?.lembrete),
+      reminderEmail({ name: user.name, booking: info("b"), when: reminderWhen(day(3), now), reservationsUrl: `${url}/b` }, studio, undefined, db.systemEmails?.lembrete),
       welcomeEmail({ name: user.name, email: user.email, accessUrl: url }, studio, undefined, db.systemEmails?.["boas-vindas"]),
       passwordResetEmail({ name: "Ana", resetUrl: "https://x/senha", validMinutes: 30 }, studio, undefined, db.systemEmails?.senha),
     ];

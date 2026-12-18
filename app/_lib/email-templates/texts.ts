@@ -122,7 +122,7 @@ export const DEFAULT_EMAIL_TEXTS: Record<EmailKind, EmailTexts> = {
     titulo: "Seu horário está chegando",
     texto: "Olá, {nome}! Passando para lembrar do seu horário no {estudio}:",
     textoEstudio: "",
-    botao: "Ver minhas reservas",
+    botao: "Ver minha reserva",
     observacoes: "Não vai conseguir vir? Você pode remarcar ou cancelar pelo site, em Minhas reservas.",
   },
   senha: {

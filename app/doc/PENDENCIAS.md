@@ -7,18 +7,23 @@ Ordem: primeiro o que afeta a segurança da produção, depois o que melhora o p
 
 ## Onde paramos (2026-12-18)
 
-**Auditoria de segurança feita (madrugada de 18/12), nada corrigido ainda.** Relatório em `docs/security-audit/relatorio-auditoria-seguranca.pdf`, issues prontas em `docs/security-audit/issues-github.md` (gerador: `docs/security-audit/gerar_relatorio.py`). Nada disso foi commitado. Ajustes para fazer, nesta ordem (cada um numa branch, junta na `homolog`):
+**Ajustes da auditoria de segurança feitos e juntos na `homolog` (18/12, à tarde). Nada foi para a `main`/produção ainda.** Relatório em `docs/security-audit/relatorio-auditoria-seguranca.pdf`, issues em `docs/security-audit/issues-github.md` (pasta ainda não commitada).
 
-**Parado em 18/12 (A1 em andamento):** correção do A1 commitada na branch `fix/marketing-sem-login` (ainda **não** junta na `homolog` nem na `main`). Conferido no `dev` (porta 3001): GET anônimo nas 4 páginas agora só redireciona para `/login` (com o código antigo, `/admin/marketing/historico` trazia a tela); logado como admin, as 5 telas de Marketing abrem. tsc ok; lint só reclama de `docs/security-audit/.venv` (não é código do app). **Falta:** rodar `caffeinate -i pnpm test` (foi interrompida antes de terminar), conferir logado como barbeiro (deve voltar para `/barbeiro`), juntar na `homolog` e, com o ok do dono, levar para a `main`.
+| Achado | Branch | O que mudou | Conferido |
+|---|---|---|---|
+| **A1 · Alta** Marketing sem login | `fix/marketing-sem-login` | `requireAdmin` em cada `page.tsx` de `/admin/marketing`; `getMarketingData()` recusa quem não é admin | GET anônimo no `dev`: antes trazia a tela do Histórico, agora só redireciona para `/login`; admin abre as 5 telas. Suíte: 326/326 |
+| **M1 · Média** barbeiro amplia a ficha | `fix/escopo-barbeiro` | Ficha/chat do barbeiro contam reserva ativa, ou cancelada se o **cliente** marcou (`countsForScope` em `customersFrom` e o mesmo em `scopedCustomersSql`). Barbeiro só marca em data passada para cliente que já é dele (`bookByAdmin`); o texto da tela "Nova reserva" diz isso. Admin continua marcando data passada para qualquer um | 4 testes novos em `tests/bookings.test.ts` (2 falhavam antes); 87 testes de escopo ok |
+| **M2 · Média** `ADMIN_EMAILS` | `fix/sem-admin-emails` | Atalho removido de `roleOf` e dos filtros (`user-filters.ts`); `.env.example`, README e mapeamento atualizados | A Vercel não tinha a variável. O único e-mail do `.env.local` já é `admin` no banco `dev` (pode apagar a linha do `.env.local`, não faz mais nada). 76 testes de perfis ok |
+| **B1 · Baixa** `javascript:` no href | `fix/links-e-log` | `renderHtmlTemplate` passa o resultado de novo pelo `sanitizeHtml` | `tests/email-html.test.ts` novo (falhava antes); `&` dos links não é escapado duas vezes |
+| **B2 · Baixa** link de senha no log | `fix/links-e-log` | Na produção, sem Resend, só avisa que o e-mail não está configurado (sem link nem e-mail) | Teste novo em `tests/account.test.ts` (falha sem a correção) |
+| Higiene local | `chore/higiene-local` | `.playwright-cli/` no `.gitignore`; `chmod 600` em `.env*` e em `.data/*`, `chmod 700` em `.data/` | — |
 
-1. **A1 · Alta: Marketing aparece sem login.** As 4 páginas de `/admin/marketing` só têm `requireAdmin` no `layout.tsx:12`, e o Next renderiza a página mesmo assim (conferido no servidor de teste: GET anônimo em `/admin/marketing/historico` traz o conteúdo). Corrigir: `requireAdmin` em cada `page.tsx` (`page.tsx`, `emails/`, `mensagens/`, `historico/`) e checagem de admin dentro de `getMarketingData()` (`app/_lib/marketing.ts:347`). Fazer primeiro e já levar para a `main`.
-2. **M1 · Média: barbeiro amplia o próprio escopo.** Marcar (pode ser em data passada) e cancelar uma reserva para qualquer cliente faz o cliente entrar na ficha e no chat dele. Corrigir: a ficha conta só reservas válidas (`customers.ts:211` e `scopedCustomersSql`, linhas 279-281); barbeiro não marca em data passada (`bookByAdmin`, `bookings.ts:296`).
-3. **M2 · Média: `ADMIN_EMAILS`** dá admin a e-mail não verificado (`roles.ts:22-29`). Remover o atalho (o papel já fica no banco) e conferir que não existe na Vercel.
-4. **B1 · Baixa:** `href="{{variável}}"` nos templates aceita `javascript:` vindo do nome do cliente (`email-html.ts:34, 113-115`). Validar o esquema depois da troca ou aceitar só `{{link_agendamento}}`.
-5. **B2 · Baixa:** sem Resend, o link de redefinição de senha vai para o log da produção (`password-reset.ts:45-49`). Não logar o link em produção.
-6. **Higiene local:** adicionar `.playwright-cli/` ao `.gitignore`; limpar `.data/` (`contas-teste-producao.txt`, `env.local.antes-branch-dev`, backup de produção) ou `chmod 600`; tirar as credenciais de produção do `.env` local.
-
-Depois disso: decidir se as issues vão para o GitHub, então commitar `docs/security-audit/` (sem `.venv/` e `_build/`, que já estão no `.gitignore` da pasta).
+**Falta:**
+1. Suíte completa na `homolog` com tudo junto (rodando no fim da sessão de 18/12; conferir o resultado em `caffeinate -i pnpm test`).
+2. Conferir no navegador logado como **barbeiro**: `/admin/marketing` volta para `/barbeiro`; em "Nova reserva", data passada para cliente que não é dele mostra o erro. A senha do barbeiro em `.data/contas-teste.txt` não vale mais no `dev` (regerar com `scripts/criar-contas-teste.ts` ou trocar pela tela).
+3. Com o ok do dono: `homolog` na `main` (publica na produção). Sem migração.
+4. Decidir sobre `.data/`: apagar `contas-teste-producao.txt` (contas já apagadas da produção em 17/12), `env.local.antes-branch-dev` e `backup-producao-2026-11-27-contas-teste.json`? Por ora só ficaram com `chmod 600`. As credenciais de produção do `.env` ficaram (o `.env` é usado para as migrações).
+5. Decidir se as issues vão para o GitHub e então commitar `docs/security-audit/` (sem `.venv/` e `_build/`). O `pnpm run lint` acusa erros dentro de `docs/security-audit/.venv` (não é código do app): ignorar a pasta no eslint ou apagar o `.venv` antes.
 
 **Ainda valem:**
 1. Decisão do dono: Neon pago e Vercel Pro (ver "Decisão do dono" abaixo).

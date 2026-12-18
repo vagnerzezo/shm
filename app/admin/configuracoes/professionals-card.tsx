@@ -1,7 +1,6 @@
 "use client";
 
 import { KeyRound, Mail, Pencil, Plus, Trash2 } from "lucide-react";
-import Link from "next/link";
 import { useActionState, useState } from "react";
 import { ConfirmButton } from "@/app/_components/confirm-button";
 import { toast } from "@/app/_components/toaster";
@@ -107,33 +106,7 @@ function ProfessionalForm({ professional, onDone }: { professional?: Row; onDone
           Cancelar
         </button>
       </div>
-      {professional && <RemoveZone p={professional} />}
     </form>
-  );
-}
-
-/** Rodapé do "Editar": remover o profissional, ou o que falta para poder. */
-function RemoveZone({ p }: { p: Row }) {
-  const blocked = blockReason(p);
-  return (
-    <div className="mt-1 border-t border-[#f0efee] pt-3 text-xs text-[#6b6b69]">
-      {blocked ? (
-        <p>{blocked}</p>
-      ) : (
-        <ConfirmButton
-          action={deleteProfessional}
-          fields={{ id: p.id }}
-          title={`Remover ${p.name}?`}
-          description="Ele não tem serviços. Some da lista de profissionais e do filtro do histórico."
-          confirmLabel="Remover"
-          successMessage="Profissional removido."
-          className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#b91c1c] underline-offset-4 hover:underline"
-        >
-          <Trash2 aria-hidden="true" className="size-3.5" />
-          Remover {p.name}
-        </ConfirmButton>
-      )}
-    </div>
   );
 }
 
@@ -277,10 +250,10 @@ function EmailForm({ access, professional, onDone }: { access: Access; professio
 
 /** Por que ainda não dá para remover (ou `null` se dá). */
 function blockReason(p: Row) {
-  if (p.services > 0) return "Para remover este profissional, mova ou exclua os serviços dele antes.";
-  if (p.upcoming > 0) return "Para remover este profissional, remarque ou cancele os horários dele antes.";
-  if (p.access.length > 0) return "Para remover este profissional, tire o acesso ao app dele antes.";
-  if (p.isMe) return "Para remover este profissional, desligue o “Sou eu” antes.";
+  if (p.services > 0) return "Para excluir, mova ou exclua os serviços dele antes (em Serviços).";
+  if (p.upcoming > 0) return "Para excluir, remarque ou cancele os horários marcados dele antes.";
+  if (p.access.length > 0) return "Para excluir, use “Remover acesso” abaixo antes.";
+  if (p.isMe) return "Para excluir, desligue o “Sou eu” abaixo antes.";
   return null;
 }
 
@@ -303,6 +276,9 @@ function ProfessionalItem({
   passwordFor: string | null;
   setPasswordFor: (id: string | null) => void;
 }) {
+  const blocked = blockReason(p);
+  // Excluir bloqueado: o botão mostra o que falta.
+  const [whyOpen, setWhyOpen] = useState(false);
   return (
     <article className={cn(card, "overflow-hidden lg:rounded-[20px]")}>
       <header className="flex items-center gap-3 p-4">
@@ -319,11 +295,42 @@ function ProfessionalItem({
             {p.upcoming > 0 && ` · ${p.upcoming} ${p.upcoming === 1 ? "horário marcado" : "horários marcados"}`}
           </span>
         </span>
-        <button type="button" onClick={onEdit} className={cn(smallButton, "border-[#e7e5e4] px-3.5 hover:border-[#121212]")}>
-          <Pencil aria-hidden="true" className="size-3.5" />
-          Editar
-        </button>
+        <span className="flex shrink-0 gap-1.5">
+          <button type="button" onClick={onEdit} className={cn(smallButton, "border-[#e7e5e4] px-3.5 hover:border-[#121212]")}>
+            <Pencil aria-hidden="true" className="size-3.5" />
+            Editar
+          </button>
+          {blocked ? (
+            <button
+              type="button"
+              onClick={() => setWhyOpen((open) => !open)}
+              aria-expanded={whyOpen}
+              className={cn(smallButton, "border-[#e7e5e4] text-[#b91c1c] hover:border-[#b91c1c]")}
+            >
+              <Trash2 aria-hidden="true" className="size-3.5" />
+              Excluir
+            </button>
+          ) : (
+            <ConfirmButton
+              action={deleteProfessional}
+              fields={{ id: p.id }}
+              title={`Excluir ${p.name}?`}
+              description="Some da lista de profissionais e do agendamento. O histórico continua mostrando o nome dele."
+              confirmLabel="Excluir"
+              successMessage="Profissional excluído."
+              className={cn(smallButton, "border-[#e7e5e4] text-[#b91c1c] hover:border-[#b91c1c]")}
+            >
+              <Trash2 aria-hidden="true" className="size-3.5" />
+              Excluir
+            </ConfirmButton>
+          )}
+        </span>
       </header>
+      {blocked && whyOpen && (
+        <p role="status" className="mx-4 mb-3.5 rounded-xl bg-red-50 px-3 py-2.5 text-[13px] text-red-800">
+          {blocked}
+        </p>
+      )}
 
       <section aria-label={`Acesso de ${p.name} ao app`} className="border-t border-[#f0efee] px-4 py-3.5">
         <p className="mb-2 text-xs font-semibold tracking-wide text-[#6b6b69] uppercase">Acesso ao app</p>
@@ -375,27 +382,17 @@ function ProfessionalItem({
                 )}
                 {!passwordFor?.endsWith(a.id) && (
                   <div className="mt-2.5 border-t border-[#e7e5e4] pt-2.5 text-xs text-[#6b6b69]">
-                    {a.role === "admin" ? (
-                      <>
-                        Para tirar este acesso, mude para Barbeiro em{" "}
-                        <Link href="/admin/configuracoes?secao=equipe" className="font-semibold text-[#121212] underline underline-offset-2">
-                          Equipe e permissões
-                        </Link>
-                        .
-                      </>
-                    ) : (
-                      <ConfirmButton
-                        action={removeBarberAccessAction}
-                        fields={{ id: a.id }}
-                        title={`Remover o acesso de ${p.name}?`}
-                        description={`A conta ${a.email} é apagada e sai do site e do app na hora. O profissional e a agenda dele continuam.`}
-                        confirmLabel="Remover acesso"
-                        successMessage="Acesso removido."
-                        className="font-semibold text-[#b91c1c] underline-offset-2 hover:underline"
-                      >
-                        Remover acesso
-                      </ConfirmButton>
-                    )}
+                    <ConfirmButton
+                      action={removeBarberAccessAction}
+                      fields={{ id: a.id }}
+                      title={`Remover o acesso de ${p.name}?`}
+                      description={`A conta ${a.email}${a.role === "admin" ? ", que é admin," : ""} é apagada e sai do site e do app na hora. O profissional e a agenda dele continuam.`}
+                      confirmLabel="Remover acesso"
+                      successMessage="Acesso removido."
+                      className="font-semibold text-[#b91c1c] underline-offset-2 hover:underline"
+                    >
+                      Remover acesso
+                    </ConfirmButton>
                   </div>
                 )}
               </li>

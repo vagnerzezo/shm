@@ -268,6 +268,14 @@ describe("acesso ligado ao profissional: e-mail e senha", () => {
     await assert.rejects(setBarberPassword(id, "outra-senha-boa", id), rejectsWith("forbidden"));
   });
 
+  test("admin ligado a profissional pode ter o acesso removido, menos o próprio", async () => {
+    const id = await linkedAdmin();
+    await assert.rejects(removeBarberAccess(id, id), rejectsWith("forbidden"));
+    await assert.rejects(removeBarberAccess(USERS.admin.id, id), rejectsWith("forbidden"));
+    await removeBarberAccess(id, USERS.admin.id);
+    assert.equal(await userById(id), undefined);
+  });
+
   test("troca o e-mail do acesso e a pessoa passa a entrar com o novo", async () => {
     await setStaffEmail(USERS.admin.id, USERS.heitor.id, "  Heitor.Novo@SHM.test ");
     assert.equal((await userById(USERS.heitor.id))!.email, "heitor.novo@shm.test");

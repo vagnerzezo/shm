@@ -71,11 +71,10 @@ export async function linkAdminToProfessional(adminId: string, professionalId: s
   });
 }
 
-/** Apaga a conta do barbeiro e as sessões dela. Só vale para contas `barbeiro`. */
-export async function removeBarberAccess(userId: string): Promise<void> {
+/** Apaga a conta ligada ao profissional (barbeiro ou outro admin) e as sessões dela. Nunca a de quem age. */
+export async function removeBarberAccess(userId: string, actorId?: string): Promise<void> {
   await updateDb((db) => {
-    const user = db.users.find((u) => u.id === userId);
-    if (!user || roleOf(user) !== "barbeiro") throw notAllowed();
+    managedAccess(db, userId, actorId);
     purgeUser(db, userId);
   });
 }
